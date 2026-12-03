@@ -7,7 +7,7 @@
  * - Las reglas (máximo tres, edición bloqueada tras sellar, presupuesto,
  *   acuerdo confirmado) las impone el servidor; aquí solo se anticipan.
  */
-import { h, fill, field, textareaField, formAlert, setBusy, toast, formatPEN } from '../ui.js';
+import { h, fill, field, textareaField, formAlert, setBusy, toast, formatPEN, revealIfHidden } from '../ui.js';
 import { listWishes, saveWish, deleteWish, reorderWishes, sealLetter, unsealLetter } from '../api.js';
 import { prepareImage, uploadImage, removeImage, privateImage } from '../images.js';
 import { confirmDialog } from '../dialog.js';
@@ -299,17 +299,25 @@ export async function myLetterView(ctx) {
     lead: 'Tres deseos, igualmente válidos. No hay un favorito: el orden es solo visual.',
   });
 
-  const reload = async (focusSelector) => {
+  const reload = async () => {
     wishes = await listWishes(state.me.participant_id);
     renderList();
-    if (focusSelector) requestAnimationFrame(() => container.querySelector(focusSelector)?.focus());
   };
+
+  /** Tras guardar o cancelar, vuelve la vista y el foco al deseo editado. */
+  function focusWish(wishId) {
+    const card = wishId ? container.querySelector(`[data-wish-id="${wishId}"]`) : null;
+    const target = card?.querySelector('.icon-btn') ?? container.querySelector('.wish-slot.is-empty .btn') ?? container.querySelector('h1');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    revealIfHidden(card ?? target);
+  }
 
   function openEditor(wish, index) {
     const editor = wishEditor(ctx, {
       wish, numeral: ROMAN[index],
-      onDone: () => reload(),
-      onCancel: () => renderList(),
+      onDone: async (saved) => { await reload(); focusWish(saved?.id); },
+      onCancel: () => { renderList(); focusWish(wish?.id); },
     });
     fill(container, header, editor);
     requestAnimationFrame(() => editor.querySelector('#wish-editor-title')?.scrollIntoView({ block: 'start' }));

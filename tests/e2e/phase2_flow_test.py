@@ -65,6 +65,23 @@ def a11y_issues(page):
     }""")
 
 
+def on_screen(page, selector):
+    """El elemento está entero dentro de la pantalla visible (sin desplazarse)."""
+    return page.evaluate("""(sel) => { const el = document.querySelector(sel); if (!el) return false;
+      const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 && r.height > 0; }""", selector)
+
+
+DIALOG_CHECKS = []
+
+
+def dialog_check(page, who):
+    page.wait_for_selector("dialog[open]")
+    page.wait_for_timeout(350)
+    DIALOG_CHECKS.append(on_screen(page, "dialog[open]"))
+    title = page.inner_text("dialog[open] .dialog__title")
+    check(DIALOG_CHECKS[-1], f"{who}: el diálogo «{title}» aparece entero en pantalla (scrollY={page.evaluate('scrollY')})")
+
+
 def shoot(page, name):
     page.wait_for_timeout(900)
     page.screenshot(path=os.path.join(OUT, f"{name}.png"), full_page=True)
@@ -150,6 +167,7 @@ with sync_playwright() as p:
     check(B.get_by_text("Martin (prueba) propuso un acuerdo").is_visible(), "B: el panel le pide revisar la propuesta")
     B.get_by_role("link", name="Revisar la propuesta").click()
     B.get_by_role("button", name="Confirmar este acuerdo").click()
+    dialog_check(B, "B")
     dialog = B.locator("dialog[open]")
     check(dialog.is_visible() and B.evaluate("document.activeElement.textContent") == "Volver", "B: el diálogo abre con el foco en «Volver»")
     B.keyboard.press("Escape")
@@ -185,6 +203,10 @@ with sync_playwright() as p:
     open_editor(A, 1)
     A.fill("input[name=approx_price]", "199.90")
     A.get_by_role("button", name="Guardar").click(); A.wait_for_selector(".wish-slots")
+    A.wait_for_timeout(700)
+    check(A.evaluate("() => document.activeElement.closest('.wish-slot')?.querySelector('.wish-slot__title')?.textContent") == "Bufanda tejida"
+          and on_screen(A, ".wish-slot:nth-child(2) .wish-slot__actions"),
+          "A (móvil): tras guardar, la vista y el foco vuelven al deseo editado")
     open_editor(A, 2)
     A.fill("textarea[name=reason]", "Para ver juntos cómo se encienden las luces de la ciudad.")
     A.wait_for_timeout(700)
@@ -208,7 +230,9 @@ with sync_playwright() as p:
     shoot(A, "04-A-carta-lista-390")
 
     # Sellar, deshacer y volver a sellar
+    A.evaluate("window.scrollTo(0, document.body.scrollHeight)")
     A.get_by_role("button", name="Sellar mi carta").click()
+    dialog_check(A, "A (móvil, desde el final de la página)")
     check(A.locator("dialog[open] .review-list li").count() == 3, "A: la revisión muestra los tres deseos")
     A.locator("dialog[open]").get_by_role("button", name="Sellar mi carta").click()
     A.wait_for_selector(".ceremony")
@@ -216,6 +240,7 @@ with sync_playwright() as p:
     finish_ceremony(A)
     A.wait_for_selector("text=Tu carta está sellada")
     A.get_by_role("button", name="Deshacer el sellado").click()
+    dialog_check(A, "A (móvil)")
     A.locator("dialog[open]").get_by_role("button", name="Deshacer el sellado").click()
     A.wait_for_selector(".wish-slots")
     check(A.locator(".wish-slot__actions").count() == 3, "A: tras deshacer el sellado la carta vuelve a ser editable")
@@ -282,6 +307,7 @@ with sync_playwright() as p:
     B.locator(".choice__card").nth(2).click()
     check(B.locator("input[name=wish]:checked").count() == 1, "B: puede cambiar de opción antes de confirmar")
     B.get_by_role("button", name="Continuar").click()
+    dialog_check(B, "B")
     check("convertir uno de sus deseos en realidad" in B.inner_text("dialog[open]"), "B: diálogo de confirmación de la elección")
     chosen_title = B.inner_text("dialog[open] .dialog__highlight").strip("«»")
     B.locator("dialog[open]").get_by_role("button", name="Confirmar mi elección").click()
@@ -303,6 +329,7 @@ with sync_playwright() as p:
     B.locator(".reopen summary").click()
     B.fill("textarea[name=reopen-reason]", "Agotado en todas las tiendas")
     B.get_by_role("button", name="Reabrir mi elección").click()
+    dialog_check(B, "B")
     B.locator("dialog[open]").get_by_role("button", name="Reabrir").click()
     B.wait_for_selector(".choices")
     A.goto(BASE + "#/eleccion"); A.wait_for_selector(".choices")
@@ -314,8 +341,12 @@ with sync_playwright() as p:
     B.wait_for_selector(".secret")
 
     # A elige
+    A.get_by_role("button", name="Continuar").click()
+    A.wait_for_timeout(500)
+    check(on_screen(A, ".choose .form__alert"), "A (móvil): el aviso «elige uno de los tres deseos» queda a la vista")
     A.locator(".choice__card").first.click()
     A.get_by_role("button", name="Continuar").click()
+    dialog_check(A, "A (móvil)")
     A.locator("dialog[open]").get_by_role("button", name="Confirmar mi elección").click()
     finish_ceremony(A)
     A.wait_for_selector(".secret")

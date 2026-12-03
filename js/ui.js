@@ -134,6 +134,10 @@ export function passwordField(options) {
   return f;
 }
 
+/**
+ * Mensaje de formulario. Al mostrarse se desplaza a la vista: en móvil el
+ * botón suele estar al final y el mensaje arriba, fuera de la pantalla.
+ */
 export function formAlert() {
   const el = h('p', { class: 'form__alert', role: 'alert' });
   return {
@@ -142,9 +146,24 @@ export function formAlert() {
       el.className = `form__alert${tone === 'error' ? '' : ` form__alert--${tone}`}`;
       el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
       el.textContent = message;
+      revealIfHidden(el);
     },
     clear() { el.textContent = ''; },
   };
+}
+
+/** Desplaza un elemento a la vista solo si está fuera de la pantalla. */
+export function revealIfHidden(el, block = 'center') {
+  requestAnimationFrame(() => {
+    if (!el.isConnected) return;
+    const rect = el.getBoundingClientRect();
+    const tabbar = document.querySelector('.tabs');
+    const bottomLimit = window.innerHeight - (tabbar && getComputedStyle(tabbar).position === 'fixed' ? tabbar.offsetHeight : 0);
+    if (rect.top < 0 || rect.bottom > bottomLimit) {
+      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block, behavior: smooth ? 'smooth' : 'auto' });
+    }
+  });
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

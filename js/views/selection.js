@@ -47,7 +47,7 @@ function chooser(ctx, wishes, previous) {
     const selected = form.querySelector('input[name="wish"]:checked');
     if (!selected) {
       alert.show('Elige uno de los tres deseos para continuar.');
-      form.querySelector('input[name="wish"]')?.focus();
+      form.querySelector('input[name="wish"]')?.focus({ preventScroll: true });
       return;
     }
     const wish = wishes.find((w) => w.id === selected.value);

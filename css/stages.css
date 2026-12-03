@@ -250,15 +250,34 @@
 .reopen > summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--c-burgundy); }
 .reopen .form { margin-top: var(--space-s); }
 
-/* ---- Diálogo --------------------------------------------------------- */
-.dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; overflow: auto; }
+/* ---- Diálogo --------------------------------------------------------
+   Siempre fijo y centrado en la pantalla visible, aunque la página esté
+   desplazada. (.paper declara position: relative, que anularía el
+   position: fixed que el navegador da a los diálogos modales.) */
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(34rem, calc(100vw - 2rem));
+  height: fit-content;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem - var(--safe-top) - var(--safe-bottom));
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .dialog::backdrop { background: rgb(14 34 29 / 0.78); backdrop-filter: blur(2px); }
 .dialog__inner { display: grid; gap: var(--space-s); padding: var(--space-l) var(--space-m) var(--space-m); }
 .dialog__title { font-size: var(--step-2); color: var(--c-burgundy); }
 .dialog__body { display: grid; gap: var(--space-2xs); color: var(--c-ink); }
-.dialog__highlight { font-family: var(--font-serif); font-size: var(--step-2); color: var(--c-burgundy); }
-.dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); }
+.dialog__highlight { font-family: var(--font-serif); font-size: var(--step-2); color: var(--c-burgundy); overflow-wrap: anywhere; }
+/* Botones del mismo ancho; en pantallas estrechas, uno debajo del otro con la acción principal arriba. */
+.dialog__actions { display: flex; flex-wrap: wrap-reverse; gap: var(--space-xs); }
+.dialog__actions .btn { flex: 1 1 11rem; }
 .dialog[open] { animation: rise-in var(--dur-m) var(--ease-out); }
+/* Con un diálogo abierto, la página de fondo no se desplaza. */
+html:has(dialog[open]) { overflow: hidden; }
 
 /* ---- Ceremonias ------------------------------------------------------ */
 .ceremony { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: var(--space-m); background: rgb(10 26 22 / 0.94); animation: fade-in 300ms ease both; }
