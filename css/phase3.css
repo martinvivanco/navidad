@@ -213,3 +213,8 @@
 .memory-slot { display: grid; }
 .memory-words .form__actions { justify-content: flex-start; }
 .memories__closing { margin: var(--space-m) auto 0; max-width: 40rem; text-align: center; font-family: var(--font-serif); font-size: var(--step-2); font-style: italic; color: var(--c-gold); }
+
+/* ---- Fase 4 · objetivos táctiles de al menos 44 px ------------------ */
+.shell__brand { display: inline-flex; flex-direction: column; justify-content: center; min-height: var(--touch); }
+.notice__extra a { display: inline-flex; align-items: center; min-height: var(--touch); }
+.check__label { display: flex; align-items: center; min-height: var(--touch); }

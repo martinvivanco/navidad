@@ -19,18 +19,10 @@ import { fetchState, subscribeToPulse, acknowledgePasswordChange } from './api.j
 import { config, isTestEdition } from './config.js';
 import { h, mount, toast, setBusy } from './ui.js';
 import { isDialogOpen } from './dialog.js';
+import { AppError, NETWORK_MESSAGE } from './errors.js';
 import { syncServerClock } from './time.js';
 import { setCharacterExchange } from './characters.js';
-import { playCeremony } from './effects.js';
-import { treeArt, treeModel } from './tree.js';
 import { shell } from './views/shell.js';
-import { configurationView } from './views/configuration.js';
-import { myLetterView } from './views/my-letter.js';
-import { partnerLetterView } from './views/partner-letter.js';
-import { selectionView } from './views/selection.js';
-import { cluesView } from './views/clues.js';
-import { encounterView } from './views/encounter.js';
-import { memoriesView } from './views/memories.js';
 import { signInView } from './views/sign-in.js';
 import { accessLinkView } from './views/access-link.js';
 import { setPasswordView } from './views/set-password.js';
@@ -55,16 +47,39 @@ const ROUTES = {
   '/recuerdo': 'participant',
 };
 
-/** Vistas de participante: reciben un contexto y devuelven (o prometen) un elemento. */
+/**
+ * Vistas de participante: reciben un contexto y devuelven (o prometen) un
+ * elemento. El inicio va en el paquete inicial; el resto se carga la
+ * primera vez que se visita (import dinámico) y queda en caché.
+ */
+const VIEW_LOADERS = {
+  '/acuerdo': [() => import('./views/configuration.js'), 'configurationView'],
+  '/mi-carta': [() => import('./views/my-letter.js'), 'myLetterView'],
+  '/su-carta': [() => import('./views/partner-letter.js'), 'partnerLetterView'],
+  '/eleccion': [() => import('./views/selection.js'), 'selectionView'],
+  '/pistas': [() => import('./views/clues.js'), 'cluesView'],
+  '/encuentro': [() => import('./views/encounter.js'), 'encounterView'],
+  '/recuerdo': [() => import('./views/memories.js'), 'memoriesView'],
+};
+const lazyView = ([load, name]) => async (ctx) => {
+  let module;
+  try {
+    module = await load();
+  } catch (cause) {
+    // Sin conexión, el módulo de la vista no llega: mensaje comprensible y reintento.
+    throw new AppError('network', NETWORK_MESSAGE, { cause, network: true });
+  }
+  return module[name](ctx);
+};
 const PARTICIPANT_VIEWS = {
   '/': homeView,
-  '/acuerdo': configurationView,
-  '/mi-carta': myLetterView,
-  '/su-carta': partnerLetterView,
-  '/eleccion': selectionView,
-  '/pistas': cluesView,
-  '/encuentro': encounterView,
-  '/recuerdo': memoriesView,
+  '/acuerdo': lazyView(VIEW_LOADERS['/acuerdo']),
+  '/mi-carta': lazyView(VIEW_LOADERS['/mi-carta']),
+  '/su-carta': lazyView(VIEW_LOADERS['/su-carta']),
+  '/eleccion': lazyView(VIEW_LOADERS['/eleccion']),
+  '/pistas': lazyView(VIEW_LOADERS['/pistas']),
+  '/encuentro': lazyView(VIEW_LOADERS['/encuentro']),
+  '/recuerdo': lazyView(VIEW_LOADERS['/recuerdo']),
 };
 
 /** Cada cuánto se comprueba en silencio si el estado cambió (pistas programadas, cambio de día). */
@@ -227,7 +242,22 @@ async function renderParticipant(route, token, { initial = false, fresh = false,
     root.setAttribute('aria-busy', 'false');
     window.scrollTo({ top: scroll });
   }
-  maybeCelebrate(state);
+  maybeCelebrate(state).catch((error) => console.warn('maybeCelebrate', error));
+  prefetchViews();
+}
+
+/**
+ * Tras mostrar la primera vista, el navegador descarga en un momento de
+ * calma el resto de secciones: la navegación posterior es inmediata y
+ * sigue funcionando si la conexión se corta un momento.
+ */
+let viewsPrefetched = false;
+function prefetchViews() {
+  if (viewsPrefetched) return;
+  viewsPrefetched = true;
+  const run = () => Object.values(VIEW_LOADERS).forEach(([load]) => load().catch(() => {}));
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 4000 });
+  else setTimeout(run, 1500);
 }
 
 /**
@@ -235,7 +265,7 @@ async function renderParticipant(route, token, { initial = false, fresh = false,
  * completado (venga de la propia confirmación o de la de la pareja en
  * vivo), el árbol se ilumina. Se recuerda por intercambio y fecha.
  */
-function maybeCelebrate(state) {
+async function maybeCelebrate(state) {
   const completedAt = state.exchange.completed_at;
   if (!completedAt) return;
   const key = `el-arte-de-desear.final-seen.${state.exchange.id}.${state.me.participant_id}`;
@@ -245,6 +275,7 @@ function maybeCelebrate(state) {
   } catch {
     return;
   }
+  const [{ playCeremony }, { treeArt, treeModel }] = await Promise.all([import('./effects.js'), import('./tree.js')]);
   playCeremony({
     variant: 'tree',
     art: treeArt(treeModel(state), { celebrate: true }),
@@ -360,7 +391,29 @@ function setupTypingMode() {
   });
 }
 
+/**
+ * Protección contra clickjacking: GitHub Pages no permite enviar la
+ * cabecera frame-ancestors, así que si la página se carga dentro de un
+ * marco de otro sitio no se muestra nada interactivo.
+ */
+function isFramed() {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 async function boot() {
+  if (isFramed()) {
+    mount(root, gateLayout({
+      single: true,
+      cardTitle: 'Esta experiencia solo se abre directamente',
+      cardLead: 'Por seguridad no puede mostrarse dentro de otra página.',
+      content: h('a', { class: 'btn btn--primary btn--block', href: '#/', target: '_top' }, 'Abrir El arte de desear'),
+    }));
+    return;
+  }
   setupEditionBadge();
   setupTypingMode();
   setupConnectionBanner();

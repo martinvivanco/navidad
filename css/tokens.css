@@ -45,7 +45,7 @@
   /* Derivados */
   --c-forest-deep: #0E221D;
   --c-burgundy-deep: #561F2B;
-  --c-gold-strong: #8A6A2F;        /* dorado legible sobre marfil (5.0:1) */
+  --c-gold-strong: #735722;        /* dorado legible sobre papel: 5.6:1 sobre marfil y 4.8:1 sobre su sombra (AA) */
   --c-gold-line: rgb(217 186 125 / 0.38);
   --c-gold-glow: rgb(217 186 125 / 0.22);
   --c-ivory-muted: rgb(244 232 210 / 0.78);

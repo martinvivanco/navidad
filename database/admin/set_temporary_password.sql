@@ -57,3 +57,11 @@ begin
     raise notice 'La cuenta aún no está registrada como participante: el cambio obligatorio se aplicará si la registras después y ejecutas este script de nuevo.';
   end if;
 end $$;
+
+-- Resultado visible en el SQL Editor (que no muestra los NOTICE):
+-- participantes con el cambio de contraseña pendiente, por edición.
+select e.slug, p.role_key, p.display_name, p.password_change_required as cambio_obligatorio_pendiente
+from public.christmas_participants p
+join public.christmas_exchanges e on e.id = p.exchange_id
+where p.password_change_required
+order by e.slug, p.role_key;

@@ -13,7 +13,7 @@ export class AppError extends Error {
   }
 }
 
-const NETWORK_MESSAGE =
+export const NETWORK_MESSAGE =
   'Nuestros mensajeros han perdido momentáneamente la señal. Tus datos siguen en el formulario: inténtalo nuevamente.';
 
 /** Errores de negocio devueltos por las RPC como 'christmas:<código>'. */

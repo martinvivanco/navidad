@@ -18,6 +18,7 @@ import {
   pageHeader, notice, characterNote, lockedPanel, clueContent, releasedLabel, CLUE_KINDS,
 } from './components.js';
 import { photoPicker } from './photo-picker.js';
+import { unseenPartnerClues, markCluesSeen } from '../clue-news.js';
 
 const KIND_ORDER = ['song', 'image', 'riddle'];
 const KIND_HINTS = {
@@ -27,26 +28,7 @@ const KIND_HINTS = {
 };
 const MAX_SCHEDULE_DAYS = 90;
 
-// ---------------------------------------------------------------------
-// Novedades por dispositivo: cuántas pistas de la pareja ya se vieron.
-// ---------------------------------------------------------------------
-const seenKey = (state) => `el-arte-de-desear.clues-seen.${state.exchange.id}.${state.me.participant_id}`;
 const openedKey = (state) => `el-arte-de-desear.clues-opened.${state.exchange.id}.${state.me.participant_id}`;
-
-function partnerReleased(state) {
-  return state.partner ? Number(state.progress[state.partner.role]?.clues_released) || 0 : 0;
-}
-
-/** Pistas reveladas de la pareja que todavía no se vieron en este dispositivo. */
-export function unseenPartnerClues(state) {
-  let seen = 0;
-  try { seen = Number(localStorage.getItem(seenKey(state))) || 0; } catch { /* sin almacenamiento */ }
-  return Math.max(0, partnerReleased(state) - seen);
-}
-
-function markCluesSeen(state) {
-  try { localStorage.setItem(seenKey(state), String(partnerReleased(state))); } catch { /* sin efecto */ }
-}
 
 function readOpened(state) {
   try { return new Set(JSON.parse(localStorage.getItem(openedKey(state))) || []); } catch { return new Set(); }
@@ -447,7 +429,8 @@ export async function cluesView(ctx) {
     header,
     state.exchange.completed_at
       ? notice('Nuestra pequeña Navidad ya se celebró: las pistas quedaron guardadas tal como estaban.', 'info')
-      : characterNote('Copito', 'Una buena pista despierta curiosidad sin revelar el regalo. Copito promete no leer las que lleva.'),
+      // Si Copito trae novedades, habla en la sección de pistas recibidas (una sola nota).
+      : unseen > 0 ? null : characterNote('Copito', 'Una buena pista despierta curiosidad sin revelar el regalo. Copito promete no leer las que lleva.'),
     receivedSection(state, theirs, unseen),
     mySection(ctx, mine));
 }

@@ -108,6 +108,7 @@ js/images.js             optimización (1600 px, WebP), subida privada y URLs fi
 js/dialog.js             diálogos modales accesibles (<dialog>), acción con reintento
 js/effects.js            ceremonias (sello de cera, secreto protegido)
 js/icons.js              iconos SVG de línea
+js/clue-news.js          novedades de pistas por dispositivo (módulo ligero para el inicio)
 js/characters.js         retratos de Polar, Sapi y Copito desde Storage privado (con respaldo)
 js/tree.js               árbol vivo: modelo desde el estado compartible, SVG, puntos pulsables y texto alternativo
 js/views/shell.js        cabecera y navegación (barra inferior en móvil)
@@ -144,3 +145,12 @@ Decisiones:
 - **Revelación final única:** la ceremonia del árbol se muestra la primera vez que cada dispositivo ve el intercambio completado, tanto si lo confirma uno mismo como si llega en vivo. Se recuerda en `localStorage` por intercambio, participante y fecha de cierre.
 - **Migración 07:** tras completar, ambos leen las elecciones; la columna `reopen_reason` deja de ser legible por la API (permisos por columna). Las RPC `SECURITY DEFINER` no se ven afectadas. Consultas sobre `christmas_selections` con columnas explícitas, nunca `select('*')`.
 - **Personajes:** las fotos personales no están en el repositorio público. Se piden con URL firmada a `{exchange_id}/shared/characters/` y el fallo se guarda en caché para no repetir peticiones. Sin foto, se muestra la inicial.
+
+## Fase 4 · decisiones
+
+- **Carga diferida:** el arranque solo incluye el acceso, el marco y el inicio. Las demás secciones se importan con `import()` la primera vez que se visitan y se precargan en un momento de calma tras la primera vista (`requestIdleCallback`). Si un módulo no llega por falta de conexión, se muestra el mensaje de los mensajeros con «Reintentar».
+- **`modulepreload`** para los módulos del arranque (incluido supabase-js): se descargan en paralelo en lugar de descubrirse en cascada.
+- **Sin minificación ni compilación**, a propósito: el sitio se publica subiendo archivos por la web de GitHub, y GitHub Pages ya sirve todo comprimido. supabase-js va minificado (≈ 60 KB comprimido).
+- **Clickjacking:** GitHub Pages no permite la cabecera `frame-ancestors` (y en `<meta>` no tiene efecto). Si la app detecta que está dentro de un marco, solo muestra un enlace para abrirla directamente.
+- **Contraste:** `--c-gold-strong` pasa a `#735722` (5,6:1 sobre marfil y 4,8:1 sobre su sombra) tras la auditoría con axe-core.
+- **Animación de entrada con `backwards`:** una animación de `transform` que sigue «en efecto» convierte al elemento en contenedor de los `position: fixed`. Por eso la barra de navegación no se anima nunca.

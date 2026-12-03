@@ -8,7 +8,7 @@ import { christmasTree } from '../tree.js';
 import { formatDateTime, atEnd } from '../time.js';
 import { characterNote, personCard, rolesMeFirst } from './components.js';
 import { countdown } from './countdown.js';
-import { unseenPartnerClues } from './clues.js';
+import { unseenPartnerClues } from '../clue-news.js';
 
 const STEPS = [
   'Preparación del intercambio',
