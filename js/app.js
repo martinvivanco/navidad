@@ -15,9 +15,15 @@ import {
   readAuthCallback, completeAuthCallback, getSession, signOut, onAuthChange, pendingPasswordSetup,
   requirePasswordChange,
 } from './auth.js';
-import { fetchState, markIntroSeen, subscribeToPulse, acknowledgePasswordChange } from './api.js';
+import { fetchState, subscribeToPulse, acknowledgePasswordChange } from './api.js';
 import { config, isTestEdition } from './config.js';
 import { h, mount, toast, setBusy } from './ui.js';
+import { isDialogOpen } from './dialog.js';
+import { shell } from './views/shell.js';
+import { configurationView } from './views/configuration.js';
+import { myLetterView } from './views/my-letter.js';
+import { partnerLetterView } from './views/partner-letter.js';
+import { selectionView } from './views/selection.js';
 import { signInView } from './views/sign-in.js';
 import { accessLinkView } from './views/access-link.js';
 import { setPasswordView } from './views/set-password.js';
@@ -33,6 +39,19 @@ const ROUTES = {
   '/privado': 'any',
   '/clave': 'session',
   '/': 'participant',
+  '/acuerdo': 'participant',
+  '/mi-carta': 'participant',
+  '/su-carta': 'participant',
+  '/eleccion': 'participant',
+};
+
+/** Vistas de participante: reciben un contexto y devuelven (o prometen) un elemento. */
+const PARTICIPANT_VIEWS = {
+  '/': homeView,
+  '/acuerdo': configurationView,
+  '/mi-carta': myLetterView,
+  '/su-carta': partnerLetterView,
+  '/eleccion': selectionView,
 };
 
 let session = null;
@@ -40,7 +59,11 @@ let renderToken = 0;
 let notice = null;
 let deliberateSignOut = false;
 let stopPulse = null;
+let pulseExchangeId = null;
 let pulseTimer = null;
+/** Vista actual: si tiene un formulario a medias, la actualización en vivo espera. */
+let currentGuard = null;
+let pendingLiveUpdate = false;
 
 function takeNotice() {
   const value = notice;
@@ -51,7 +74,18 @@ function takeNotice() {
 function stopLiveSync() {
   stopPulse?.();
   stopPulse = null;
+  pulseExchangeId = null;
   clearTimeout(pulseTimer);
+}
+
+function ensureLiveSync(exchangeId) {
+  if (stopPulse && pulseExchangeId === exchangeId) return;
+  stopLiveSync();
+  pulseExchangeId = exchangeId;
+  stopPulse = subscribeToPulse(exchangeId, () => {
+    clearTimeout(pulseTimer);
+    pulseTimer = setTimeout(refreshQuietly, 300);
+  });
 }
 
 async function doSignOut() {
@@ -67,7 +101,8 @@ async function handleRoute(route) {
   const token = ++renderToken;
   const access = ROUTES[route.path];
   if (!access) return navigate('/', { replace: true });
-  if (route.path !== '/') stopLiveSync();
+  if (access !== 'participant') stopLiveSync();
+  currentGuard = null;
 
   if (access === 'guest' && session) return navigate('/', { replace: true });
   if ((access === 'session' || access === 'participant') && !session) return navigate('/entrar', { replace: true });
@@ -92,18 +127,16 @@ async function handleRoute(route) {
         onDone: afterPasswordChange,
         onSignOut: doSignOut,
       }));
-    case '/':
-      return renderHome(token, { initial: true });
     default:
-      return undefined;
+      return renderParticipant(route, token, { initial: true });
   }
 }
 
-async function renderHome(token, { initial = false } = {}) {
+async function renderParticipant(route, token, { initial = false, fresh = false } = {}) {
   if (initial) root.setAttribute('aria-busy', 'true');
   let state;
   try {
-    state = await fetchState();
+    state = await fetchState({ fresh });
   } catch (error) {
     if (token !== renderToken) return;
     if (error.code === 'session_expired' || error.code === 'not_authenticated') {
@@ -113,7 +146,7 @@ async function renderHome(token, { initial = false } = {}) {
       session = null;
       return navigate('/entrar', { replace: true });
     }
-    if (initial) mount(root, errorView(error.message, () => renderHome(++renderToken, { initial: true })));
+    if (initial) mount(root, errorView(error.message, () => renderParticipant(currentRoute(), ++renderToken, { initial: true })));
     else toast(error.message, { tone: 'error' });
     return;
   }
@@ -123,7 +156,6 @@ async function renderHome(token, { initial = false } = {}) {
     requirePasswordChange();
     return navigate('/clave', { replace: true });
   }
-
   if (!state?.authorized) {
     deliberateSignOut = true;
     stopLiveSync();
@@ -132,31 +164,40 @@ async function renderHome(token, { initial = false } = {}) {
     return navigate('/privado', { replace: true });
   }
 
-  const view = homeView(state, {
-    onSignOut: doSignOut,
-    onDismissIntro: async () => {
-      try {
-        await markIntroSeen(state.exchange.id);
-      } catch (error) {
-        toast(error.message, { tone: 'error' });
-      }
-      renderHome(++renderToken, { initial: true });
-    },
-  });
+  ensureLiveSync(state.exchange.id);
+  const guard = { dirty: false };
+  const ctx = {
+    state,
+    route,
+    guard,
+    toast,
+    navigate: (path) => navigate(path),
+    refresh: ({ focus = false } = {}) => renderParticipant(currentRoute(), ++renderToken, { initial: focus, fresh: true }),
+  };
 
+  let content;
+  try {
+    content = await PARTICIPANT_VIEWS[route.path](ctx);
+  } catch (error) {
+    if (token !== renderToken) return;
+    if (initial) mount(root, errorView(error.message || 'No pudimos cargar esta sección.', () => renderParticipant(currentRoute(), ++renderToken, { initial: true })));
+    else toast(error.message, { tone: 'error' });
+    return;
+  }
+  if (token !== renderToken) return;
+
+  const view = shell({ state, path: route.path, content, onSignOut: doSignOut });
+  currentGuard = guard;
+  pendingLiveUpdate = false;
   if (initial) {
     mount(root, view);
   } else {
-    // Actualización en vivo: sin animación y sin mover el foco.
+    // Actualización en vivo: sin animación, sin mover el foco ni el scroll.
+    const scroll = window.scrollY;
     view.classList.remove('view-enter');
     root.replaceChildren(view);
-  }
-
-  if (!stopPulse) {
-    stopPulse = subscribeToPulse(state.exchange.id, () => {
-      clearTimeout(pulseTimer);
-      pulseTimer = setTimeout(refreshHomeQuietly, 300);
-    });
+    root.setAttribute('aria-busy', 'false');
+    window.scrollTo({ top: scroll });
   }
 }
 
@@ -177,8 +218,20 @@ async function afterPasswordChange() {
   navigate('/');
 }
 
-function refreshHomeQuietly() {
-  if (session && currentRoute().path === '/') renderHome(++renderToken, { initial: false });
+/**
+ * Actualización en vivo (Realtime, volver a la pestaña, recuperar la
+ * conexión). Si la persona está escribiendo o tiene un diálogo abierto, no
+ * se toca la vista: se avisa una vez y se aplicará en la siguiente
+ * navegación o al guardar.
+ */
+function refreshQuietly() {
+  if (!session || ROUTES[currentRoute().path] !== 'participant') return;
+  if (currentGuard?.dirty || isDialogOpen() || document.querySelector('.ceremony')) {
+    if (!pendingLiveUpdate) toast('Copito trae novedades. Se mostrarán cuando termines lo que estás haciendo.');
+    pendingLiveUpdate = true;
+    return;
+  }
+  renderParticipant(currentRoute(), ++renderToken, { initial: false });
 }
 
 function errorView(message, onRetry) {
@@ -196,7 +249,7 @@ function errorView(message, onRetry) {
 function setupConnectionBanner() {
   const banner = document.getElementById('connection-banner');
   const update = () => { banner.hidden = navigator.onLine; };
-  window.addEventListener('online', () => { update(); refreshHomeQuietly(); });
+  window.addEventListener('online', () => { update(); refreshQuietly(); });
   window.addEventListener('offline', update);
   update();
 }
@@ -211,11 +264,29 @@ function setupSkipLink() {
 
 function setupEditionBadge() {
   if (!isTestEdition) return;
-  document.body.append(h('p', { class: 'edition-badge', role: 'note' }, `Edición de prueba · ${config.exchangeSlug}`));
+  document.body.prepend(h('p', { class: 'edition-badge', role: 'note' }, `Edición de prueba · ${config.exchangeSlug}`));
+}
+
+/**
+ * En móvil, la barra de navegación inferior se oculta mientras se escribe:
+ * así el teclado virtual no la empuja sobre los campos ni sobre los
+ * botones de guardar.
+ */
+function setupTypingMode() {
+  const isField = (el) => el instanceof HTMLElement && el.matches('input:not([type=radio]):not([type=checkbox]):not([type=file]), textarea, select');
+  document.addEventListener('focusin', (event) => {
+    if (isField(event.target)) document.body.classList.add('is-typing');
+  });
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (!isField(document.activeElement)) document.body.classList.remove('is-typing');
+    }, 50);
+  });
 }
 
 async function boot() {
   setupEditionBadge();
+  setupTypingMode();
   setupConnectionBanner();
   setupSkipLink();
 
@@ -259,7 +330,7 @@ async function boot() {
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refreshHomeQuietly();
+    if (document.visibilityState === 'visible') refreshQuietly();
   });
 
   startRouter(handleRoute);

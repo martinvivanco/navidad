@@ -13,7 +13,7 @@ Experiencia web privada para Martin y Alison: un intercambio de regalos en ocho 
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 · Arquitectura | Modelo de datos, migraciones, RLS, RPC de todas las etapas, Storage, Realtime, autenticación completa, panel con estado real | ✅ Implementada y probada |
-| 2 · Experiencia principal | Pantallas de configuración, deseos, sellado, revelación y elección | Pendiente |
+| 2 · Experiencia principal | Acuerdo, carta de tres deseos con fotos, sellado con ceremonia, revelación en sobres, elección secreta y reapertura, navegación móvil/escritorio, sincronización en vivo | ✅ Implementada y probada (E2E con dos participantes) |
 | 3 · Experiencia enriquecida | Pistas, árbol interactivo, personajes con imagen, cuenta regresiva, celebración, recuerdos | Pendiente |
 | 4 · Calidad | Pruebas en dispositivos reales, rendimiento, despliegue | Pendiente |
 
@@ -21,7 +21,10 @@ Las reglas de negocio de **todas** las etapas ya están en la base de datos y pr
 
 ## Instalación
 
-👉 **Sigue la guía paso a paso: [`docs/GUIA_INSTALACION_FASE1.md`](docs/GUIA_INSTALACION_FASE1.md)** (instalación, validación con cuentas de prueba, publicación y registro definitivo). Resumen:
+👉 **Fase 1:** [`docs/GUIA_INSTALACION_FASE1.md`](docs/GUIA_INSTALACION_FASE1.md) (instalación, validación con cuentas de prueba, publicación y registro definitivo).
+👉 **Fase 2:** [`docs/GUIA_VALIDACION_FASE2.md`](docs/GUIA_VALIDACION_FASE2.md) (publicación y validación con dos dispositivos; sin cambios en la base de datos).
+
+Resumen de la Fase 1:
 
 ### 1. Base de datos
 Supabase → **SQL Editor** → pega y ejecuta `database/dist/christmas_install.sql`.
@@ -55,19 +58,19 @@ cd ~/Documents/Navidad && python3 -m http.server 8080 --bind 127.0.0.1
 ## Estructura
 ```
 index.html  .nojekyll  README.md
-css/        tokens · base · components · screens · animations
-js/         app · config · supabase-client · auth · api · errors · router · ui · views/ · vendor/
+css/        tokens · base · components · screens · stages · animations
+js/         app · config · supabase-client · auth · api · errors · router · ui · time · images · dialog · effects · icons · views/ · vendor/
 assets/     fonts/ (OFL) · icons/
 database/
   migrations/   00 preflight · 01 esquema · 02 helpers · 03 RPC · 04 RLS · 05 Storage · 06 Realtime + edición 2026
   dist/         christmas_install.sql (todas las migraciones, atómico)
   admin/        verify_install · register_participants · set_temporary_password · test_exchange_create/reset/remove
   tests/        security_tests.sql (Supabase o local) · local/ (simulación de Supabase, Storage, concurrencia)
-tests/e2e/      auth_flow_test.py · lab_test.py (Playwright)
-tests/local/    supabase_api_emulator.py (emulador mínimo de la API para ensayos locales)
+tests/e2e/      auth_flow_test.py · lab_test.py · phase2_flow_test.py (Playwright)
+tests/local/    supabase_api_emulator.py · setup_local.sh (entorno local de ensayo)
 tools/          laboratorio.html (validación contra Supabase real)
 scripts/        invite-participant.sh
-docs/           GUIA_INSTALACION_FASE1.md · ARQUITECTURA.md · CUENTAS_Y_AUTENTICACION.md
+docs/           GUIA_INSTALACION_FASE1.md · GUIA_VALIDACION_FASE2.md · ARQUITECTURA.md · CUENTAS_Y_AUTENTICACION.md
 ```
 
 Detalles en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
@@ -91,6 +94,7 @@ Detalles en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 | `concurrency_test.sh`: sellados simultáneos | 20/20 |
 | E2E en Chrome (Supabase simulado): login, invitación, enlace caducado, intruso, sesión expirada, sin conexión, teclado, contraseña temporal, edición de prueba, 9 resoluciones de 320 a 1920 px | 84/84 |
 | Laboratorio contra el emulador local de la API (Postgres real + RLS + Storage) | 90/90 (+1 aviso: Realtime no emulado) |
+| **Fase 2** · E2E con dos participantes (móvil + escritorio) sobre Postgres real con RLS: acuerdo, carta, fotos, borradores locales, reordenar, sellar/deshacer, sobres, elección, reapertura, privacidad en la interfaz, foco y accesibilidad básica, 320–1440 px | 54/54 |
 | Scripts de administración: registro, contraseña temporal, edición de prueba (crear/reiniciar/eliminar), protección contra registrar cuentas de prueba como reales | OK |
 
 Pendiente: ejecutar los pasos 2–9 de la guía contra el proyecto Supabase real y en dispositivos físicos (Chrome Android, Safari iOS). Requieren tus cuentas y no se han ejecutado todavía.

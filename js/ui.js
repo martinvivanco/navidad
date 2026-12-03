@@ -163,3 +163,37 @@ export function formatPEN(amount) {
   if (amount == null) return '';
   return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(amount));
 }
+
+/** Área de texto con etiqueta, pista, contador y error accesibles. */
+export function textareaField({ label, name, hint, maxlength = 1000, rows = 4, value = '', required = false }) {
+  const id = `f-${name}-${++fieldCounter}`;
+  const hintId = hint ? `${id}-hint` : null;
+  const errorId = `${id}-error`;
+  const countId = `${id}-count`;
+  const input = h('textarea', {
+    class: 'field__input field__textarea', id, name, rows: String(rows), maxlength: String(maxlength),
+    required, 'aria-describedby': [hintId, countId, errorId].filter(Boolean).join(' '),
+  });
+  input.value = value ?? '';
+  const count = h('p', { class: 'field__count', id: countId, 'aria-live': 'off' });
+  const updateCount = () => { count.textContent = `${input.value.length} / ${maxlength}`; };
+  updateCount();
+  const error = h('p', { class: 'field__error', id: errorId, 'aria-live': 'polite' });
+  const wrapper = h('div', { class: 'field' },
+    h('label', { class: 'field__label', for: id }, label),
+    hint ? h('p', { class: 'field__hint', id: hintId }, hint) : null,
+    input, count, error);
+  const setError = (message) => {
+    error.textContent = message || '';
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  };
+  input.addEventListener('input', () => { setError(''); updateCount(); });
+  return { wrapper, input, setError, updateCount };
+}
+
+/** Reemplaza el contenido ignorando null/false (append(null) insertaría el texto «null»). */
+export function fill(el, ...nodes) {
+  el.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
+  return el;
+}

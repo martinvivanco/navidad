@@ -15,11 +15,16 @@ export async function rpc(name, args = {}) {
 
 let inflightState = null;
 
-/** Estado compartido del intercambio. Llamadas simultáneas comparten petición. */
-export function fetchState() {
-  if (!inflightState) {
-    inflightState = rpc('christmas_get_state', { p_slug: config.exchangeSlug })
-      .finally(() => { inflightState = null; });
+/**
+ * Estado compartido del intercambio. Las llamadas simultáneas comparten
+ * petición, salvo con { fresh: true }: tras una acción hay que pedir un
+ * estado nuevo, nunca reutilizar uno solicitado antes de la acción.
+ */
+export function fetchState({ fresh = false } = {}) {
+  if (!inflightState || fresh) {
+    const request = rpc('christmas_get_state', { p_slug: config.exchangeSlug })
+      .finally(() => { if (inflightState === request) inflightState = null; });
+    inflightState = request;
   }
   return inflightState;
 }
@@ -47,4 +52,82 @@ export function subscribeToPulse(exchangeId, onPulse) {
     )
     .subscribe();
   return () => { supabase.removeChannel(channel); };
+}
+
+// ---------------------------------------------------------------------
+// Etapa I · Acuerdo
+// ---------------------------------------------------------------------
+export function proposeConfiguration(exchangeId, values) {
+  return rpc('christmas_propose_configuration', {
+    p_exchange_id: exchangeId,
+    p_celebration_at: values.celebrationAt,
+    p_budget_max: values.budget,
+    p_wishes_deadline: values.wishesDeadline || null,
+    p_gifts_deadline: values.giftsDeadline || null,
+    p_description: values.description || null,
+  });
+}
+
+export function confirmConfiguration(exchangeId, version) {
+  return rpc('christmas_confirm_configuration', { p_exchange_id: exchangeId, p_config_version: version });
+}
+
+// ---------------------------------------------------------------------
+// Etapas II–IV · Deseos y cartas
+// Las lecturas pasan por RLS: los deseos de la pareja solo llegan tras el
+// doble sellado, aunque se pidan antes.
+// ---------------------------------------------------------------------
+const WISH_COLUMNS = [
+  'id', 'owner_participant_id', 'position', 'title', 'reason', 'reference_url',
+  'approx_price', 'color', 'size_label', 'model', 'notes', 'image_path', 'updated_at',
+].join(',');
+
+export async function listWishes(ownerParticipantId) {
+  const { data, error } = await supabase
+    .from('christmas_wishes')
+    .select(WISH_COLUMNS)
+    .eq('owner_participant_id', ownerParticipantId)
+    .order('position', { ascending: true });
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
+
+export function saveWish(exchangeId, wishId, data) {
+  return rpc('christmas_save_wish', { p_exchange_id: exchangeId, p_wish_id: wishId ?? null, p_data: data });
+}
+
+export function deleteWish(exchangeId, wishId) {
+  return rpc('christmas_delete_wish', { p_exchange_id: exchangeId, p_wish_id: wishId });
+}
+
+export function reorderWishes(exchangeId, wishIds) {
+  return rpc('christmas_reorder_wishes', { p_exchange_id: exchangeId, p_wish_ids: wishIds });
+}
+
+export function sealLetter(exchangeId) {
+  return rpc('christmas_seal_letter', { p_exchange_id: exchangeId });
+}
+
+export function unsealLetter(exchangeId) {
+  return rpc('christmas_unseal_letter', { p_exchange_id: exchangeId });
+}
+
+// ---------------------------------------------------------------------
+// Etapa V · Elección secreta (solo legible por su autor)
+// ---------------------------------------------------------------------
+export async function getMySelection(chooserParticipantId) {
+  const { data, error } = await supabase
+    .from('christmas_selections')
+    .select('wish_id,status,confirmed_at,reopened_at,reopen_count')
+    .eq('chooser_participant_id', chooserParticipantId);
+  if (error) throw toAppError(error);
+  return data?.[0] ?? null;
+}
+
+export function confirmSelection(exchangeId, wishId) {
+  return rpc('christmas_confirm_selection', { p_exchange_id: exchangeId, p_wish_id: wishId });
+}
+
+export function reopenSelection(exchangeId, reason) {
+  return rpc('christmas_reopen_selection', { p_exchange_id: exchangeId, p_reason: reason || null });
 }

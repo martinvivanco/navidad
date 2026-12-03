@@ -219,7 +219,11 @@
   color: var(--c-ivory);
   font-size: var(--step--1);
   box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.7);
-  pointer-events: auto;
+  pointer-events: none;
+}
+/* En móvil, por encima de la barra de navegación inferior. */
+@media (max-width: 47.99rem) {
+  body:has(.tabs) .toasts { bottom: calc(80px + var(--safe-bottom)); }
 }
 .toast--error { border-color: rgb(217 120 135 / 0.6); }
 
@@ -280,18 +284,17 @@
 .tree__star { fill: currentColor; }
 .tree__lights circle { fill: #f6dca2; }
 
-/* ---- Distintivo de edición de prueba ------------------------------- */
+/* ---- Distintivo de edición de prueba (franja superior, no tapa nada) */
 .edition-badge {
-  position: fixed;
-  top: calc(0.5rem + var(--safe-top));
-  right: calc(0.5rem + var(--safe-right));
+  position: relative;
   z-index: 70;
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
+  margin: 0;
+  padding: calc(0.3rem + var(--safe-top)) 1rem 0.3rem;
   background: var(--c-gold);
   color: var(--c-forest);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  pointer-events: none;
+  text-align: center;
 }
+.edition-badge + .app, .edition-badge ~ .app { padding-top: var(--space-m); }

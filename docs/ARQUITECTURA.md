@@ -102,12 +102,26 @@ js/errors.js             errores técnicos → mensajes comprensibles
 js/router.js             enrutado por hash (compatible con /navidad/)
 js/ui.js                 creación de DOM segura (sin innerHTML), foco, formularios
 js/app.js                arranque, guardas de ruta, orquestación
-js/views/*.js            pantallas
+js/time.js               fechas en America/Lima (UTC−05:00)
+js/images.js             optimización (1600 px, WebP), subida privada y URLs firmadas
+js/dialog.js             diálogos modales accesibles (<dialog>), acción con reintento
+js/effects.js            ceremonias (sello de cera, secreto protegido)
+js/icons.js              iconos SVG de línea
+js/views/shell.js        cabecera y navegación (barra inferior en móvil)
+js/views/configuration.js  Etapa I · acuerdo
+js/views/my-letter.js      Etapas II–III · carta, fotos, borradores, sellado
+js/views/partner-letter.js Etapa IV · sobres
+js/views/selection.js      Etapa V · elección secreta y reapertura
+js/views/*.js            resto de pantallas
 js/vendor/               supabase-js 2.120.0 empaquetado (sin CDN)
 assets/fonts/            Cormorant Garamond, DM Sans, Pinyon Script (OFL, autoalojadas)
 ```
 
 Decisiones:
+
+- **Una sola fuente de estado:** cada vista recibe el estado de `christmas_get_state()` y lo vuelve a pedir tras cada acción (sin reutilizar peticiones anteriores a la acción). La sincronización en vivo re-renderiza la vista actual, salvo que haya un formulario a medias o un diálogo abierto: en ese caso avisa y espera.
+- **Borradores locales:** el texto de un deseo se guarda en `localStorage` mientras se escribe y se borra al guardarlo en el servidor.
+- **Reordenar con botones, no arrastrando:** accesible con teclado y lector de pantalla, y cómodo en pantallas táctiles.
 
 - **Sin CDN:** supabase-js y las fuentes se sirven desde el propio sitio. La CSP solo permite `'self'` y el dominio de Supabase.
 - **`h()` en lugar de `innerHTML`:** todo texto de usuario entra como nodo de texto, y los enlaces solo aceptan `https:` o rutas internas.

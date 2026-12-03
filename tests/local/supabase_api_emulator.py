@@ -72,15 +72,30 @@ def pg_error(exc):
 
 
 def function_args(schema, name):
+    """Devuelve ({argumento: tipo}, devuelve_void)."""
     with psycopg.connect(DSN) as conn:
         rows = conn.execute(
-            """select p.proargnames, array(select format_type(t, null) from unnest(p.proargtypes) t)
+            """select p.proargnames, array(select format_type(t, null) from unnest(p.proargtypes) t),
+                      p.prorettype = 'void'::regtype
                from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                where n.nspname = %s and p.proname = %s""", (schema, name)).fetchall()
     if not rows:
         return None
-    names, types = rows[0]
-    return dict(zip(names or [], types))
+    names, types, returns_void = rows[0]
+    return dict(zip(names or [], types)), returns_void
+
+
+def extract_file(raw, content_type):
+    """Devuelve los bytes del archivo de un cuerpo multipart (o el cuerpo tal cual)."""
+    match = re.search(r"boundary=([^;]+)", content_type or "")
+    if not match:
+        return raw
+    boundary = b"--" + match.group(1).strip('"').encode()
+    for part in raw.split(boundary):
+        head, sep, body = part.partition(b"\r\n\r\n")
+        if sep and b"Content-Type: image/" in head:
+            return body.rstrip(b"\r\n-")
+    return raw
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -170,17 +185,21 @@ class Handler(BaseHTTPRequestHandler):
         if schema not in EXPOSED_SCHEMAS:
             return self.send(406, {"code": "PGRST106", "message": "Invalid schema: " + schema})
         args = json.loads(raw or b"{}")
-        signature = function_args(schema, name)
-        if signature is None:
+        found = function_args(schema, name)
+        if found is None:
             return self.send(404, {"code": "PGRST202", "message": f"Could not find the function {schema}.{name}"})
+        signature, returns_void = found
         parts, params = [], []
         for key, value in args.items():
             typ = signature.get(key, "text")
             parts.append(sql.SQL("{} => %s::" + typ).format(sql.Identifier(key)))
             params.append(json.dumps(value) if typ == "jsonb" and value is not None else value)
-        stmt = sql.SQL("select to_jsonb({}.{}({}))").format(
-            sql.Identifier(schema), sql.Identifier(name), sql.SQL(", ").join(parts))
-        rows = run_as(claims_from(self.headers), stmt, params)
+        call = sql.SQL("{}.{}({})").format(sql.Identifier(schema), sql.Identifier(name), sql.SQL(", ").join(parts))
+        if returns_void:
+            # Como PostgREST: las funciones void responden 204 sin cuerpo.
+            run_as(claims_from(self.headers), sql.SQL("select ") + call, params)
+            return self.send(204)
+        rows = run_as(claims_from(self.headers), sql.SQL("select to_jsonb(") + call + sql.SQL(")"), params)
         return self.send(200, rows[0][0] if rows else None)
 
     def table(self, method, name, query, raw):
@@ -236,6 +255,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, [{"name": r[0]} for r in rows])
 
         m = re.match(r"object/sign/([^/]+)/(.+)$", path)
+        if m and method == "GET":
+            data, mime = BLOBS.get((m.group(1), unquote(m.group(2))), (b"", "application/octet-stream"))
+            return self.send(200 if data else 404, data, mime)
         if m and method == "POST":
             rows = run_as(claims, "select 1 from storage.objects where bucket_id = %s and name = %s", (m.group(1), unquote(m.group(2))))
             return self.send(200, {"signedURL": f"/object/sign/{m.group(1)}/{m.group(2)}?token=x"}) if rows else self.send(400, not_found)
@@ -252,7 +274,8 @@ class Handler(BaseHTTPRequestHandler):
             rows = run_as(claims, "select 1 from storage.objects where bucket_id = %s and name = %s", (bucket, name))
             if not rows:
                 return self.send(400, not_found)
-            return self.send(200, BLOBS.get((bucket, name), b""), "image/png")
+            data, mime = BLOBS.get((bucket, name), (b"", "application/octet-stream"))
+            return self.send(200, data, mime)
         if m and method in ("POST", "PUT"):
             bucket, name = m.group(1), unquote(m.group(2))
             ctype = self.headers.get("Content-Type", "")
@@ -272,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"statusCode": "409", "error": "Duplicate", "message": "The resource already exists"})
             except psycopg.Error:
                 return self.send(400, denied)
-            BLOBS[(bucket, name)] = raw
+            BLOBS[(bucket, name)] = (extract_file(raw, ctype), mime)
             return self.send(200, {"Key": f"{bucket}/{name}", "Id": str(uuid.uuid4())})
         return self.send(404, {"message": f"storage no emulado: {method} {path}"})
 
