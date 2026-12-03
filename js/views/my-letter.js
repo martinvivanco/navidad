@@ -13,7 +13,7 @@ import { prepareImage, uploadImage, removeImage, privateImage } from '../images.
 import { confirmDialog } from '../dialog.js';
 import { playCeremony } from '../effects.js';
 import { icon } from '../icons.js';
-import { formatShortDateTime, formatDate } from '../time.js';
+import { formatShortDateTime, formatDate, atEnd } from '../time.js';
 import { pageHeader, notice, characterNote, checklist, wishDetails, ROMAN } from './components.js';
 
 const FIELDS = ['title', 'reason', 'reference_url', 'approx_price', 'color', 'size_label', 'model', 'notes'];
@@ -392,7 +392,7 @@ export async function myLetterView(ctx) {
           h('div', { class: 'seal envelope-art__seal' }, '✦')),
         h('h2', { class: 'sealed-letter__title', id: 'sealed-title' }, 'Tu carta está sellada'),
         h('p', { class: 'sealed-letter__text' }, 'Tres pequeños deseos esperan ser descubiertos.'),
-        h('p', { class: 'sealed-letter__meta' }, `Sellada el ${formatShortDateTime(me.letter_sealed_at)}.`)),
+        h('p', { class: 'sealed-letter__meta' }, `Sellada el ${atEnd(formatShortDateTime(me.letter_sealed_at))}`)),
       revealed
         ? notice('Ambas cartas están abiertas: tu carta quedó guardada tal como la sellaste.', 'info')
         : partnerSealed

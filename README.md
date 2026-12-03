@@ -14,7 +14,7 @@ Experiencia web privada para Martin y Alison: un intercambio de regalos en ocho 
 |---|---|---|
 | 1 · Arquitectura | Modelo de datos, migraciones, RLS, RPC de todas las etapas, Storage, Realtime, autenticación completa, panel con estado real | ✅ Implementada y probada |
 | 2 · Experiencia principal | Acuerdo, carta de tres deseos con fotos, sellado con ceremonia, revelación en sobres, elección secreta y reapertura, navegación móvil/escritorio, sincronización en vivo | ✅ Implementada y probada (E2E con dos participantes) |
-| 3 · Experiencia enriquecida | Árbol vivo, personajes con imagen, cuenta regresiva, pistas (borrador, revelar, programar), detalle privado, predicción, celebración bilateral, recuerdo final imprimible | ✅ Implementada y probada (E2E con dos participantes) |
+| 3 · Experiencia enriquecida | Árbol vivo, personajes con imagen, cuenta regresiva, pistas (borrador, revelar, programar), detalle privado, predicción, celebración bilateral, recuerdo final | ✅ Implementada y probada (E2E con dos participantes) |
 | 4 · Calidad | Pruebas en dispositivos reales, rendimiento, despliegue | Pendiente |
 
 Las reglas de negocio de **todas** las etapas ya están en la base de datos y probadas. Las fases siguientes construyen la interfaz sobre ellas.
@@ -34,7 +34,7 @@ Supabase → **SQL Editor** → pega y ejecuta `database/dist/christmas_install.
 - Empieza con un **preflight** que aborta si ya existen objetos `christmas_*`, el esquema `christmas_private` o el bucket `christmas-private`.
 - No modifica ni elimina nada de otras aplicaciones.
 
-Después ejecuta `database/admin/verify_install.sql` (14 comprobaciones) y `database/tests/security_tests.sql`, que corre 81 comprobaciones dentro de una transacción que termina en `ROLLBACK` y no deja rastro.
+Después ejecuta `database/admin/verify_install.sql` (15 comprobaciones y una fila informativa) y `database/tests/security_tests.sql`, que corre 82 comprobaciones dentro de una transacción que termina en `ROLLBACK` y no deja rastro.
 
 ### 2. Autenticación y cuentas
 Decisión tomada: **sin servidor de correo**. Las cuentas se crean en el panel y Alison recibe una contraseña temporal (`database/admin/set_temporary_password.sql`) que la app obliga a cambiar en el primer acceso. Detalles y alternativas en [`docs/CUENTAS_Y_AUTENTICACION.md`](docs/CUENTAS_Y_AUTENTICACION.md).
@@ -96,7 +96,7 @@ Detalles en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 | E2E en Chrome (Supabase simulado): login, invitación, enlace caducado, intruso, sesión expirada, sin conexión, teclado, contraseña temporal, edición de prueba, 9 resoluciones de 320 a 1920 px | 84/84 |
 | Laboratorio contra el emulador local de la API (Postgres real + RLS + Storage) | 91/91 (+1 aviso: Realtime no emulado) |
 | **Fase 2** · E2E con dos participantes (móvil + escritorio) sobre Postgres real con RLS: acuerdo, carta, fotos, borradores locales, reordenar, sellar/deshacer, sobres, elección, reapertura, privacidad en la interfaz, foco y accesibilidad básica, 320–1440 px | 62/62 |
-| **Fase 3** · E2E con dos participantes + un segundo dispositivo con reloj simulado: árbol y alternativa textual, objetivos táctiles de 44 px, cuenta regresiva, detalle privado, pistas (borrador, https, programar en pasado/futuro, volver a borrador, imagen privada, revelar), pista programada que llega sola, predicción, celebración (bloqueo, confirmar, retirar, completar), revelación final única por dispositivo, recuerdo con foto, solo lectura tras completar | 96/96 |
+| **Fase 3** · E2E con dos participantes + un segundo dispositivo con reloj simulado: árbol y alternativa textual, objetivos táctiles de 44 px, cuenta regresiva, detalle privado, pistas (borrador, https, programar en pasado/futuro, volver a borrador, imagen privada, revelar), pista programada que llega sola, predicción, celebración (bloqueo, confirmar, retirar, completar), revelación final única por dispositivo, recuerdo con foto (vista de solo lectura y edición), barra de secciones fija, solo lectura tras completar | 103/103 |
 | Scripts de administración: registro, contraseña temporal, edición de prueba (crear/reiniciar/eliminar), protección contra registrar cuentas de prueba como reales | OK |
 
 Fases 1 y 2 validadas por ti en Supabase real y en dispositivos físicos. Pendiente: validar la Fase 3 con [`docs/GUIA_VALIDACION_FASE3.md`](docs/GUIA_VALIDACION_FASE3.md) (Supabase real, iPhone Safari y laptop).

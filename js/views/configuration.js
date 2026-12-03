@@ -6,7 +6,7 @@
 import { h, fill, field, formAlert, setBusy, toast, formatPEN } from '../ui.js';
 import { proposeConfiguration, confirmConfiguration } from '../api.js';
 import { confirmDialog } from '../dialog.js';
-import { limaParts, limaIso, todayLima, formatDateTime, formatDate, formatShortDateTime } from '../time.js';
+import { limaParts, limaIso, todayLima, formatDateTime, formatDate, formatShortDateTime, atEnd } from '../time.js';
 import { pageHeader, notice, characterNote } from './components.js';
 
 function nameOf(state, role) {
@@ -181,7 +181,7 @@ export function configurationView(ctx) {
     parts.push(proposalCard(state));
 
     if (c.confirmed_at) {
-      parts.push(notice(`Acuerdo confirmado por ambos el ${formatShortDateTime(c.confirmed_at)}. Ya se pueden sellar las cartas.`, 'success'));
+      parts.push(notice(`Acuerdo confirmado por ambos el ${atEnd(formatShortDateTime(c.confirmed_at))} Ya se pueden sellar las cartas.`, 'success'));
     } else if (me?.config_confirmed) {
       parts.push(notice(`Has confirmado esta versión. Falta que ${partnerName} la confirme.`, 'info'));
     } else {
@@ -198,7 +198,7 @@ export function configurationView(ctx) {
         const done = await confirmDialog({
           title: 'Confirmar el acuerdo',
           body: h('div', {},
-            h('p', {}, `Celebración: ${formatDateTime(c.celebration_at)}.`),
+            h('p', {}, `Celebración: ${atEnd(formatDateTime(c.celebration_at))}`),
             h('p', {}, `Presupuesto máximo: ${formatPEN(c.budget_max)} por regalo.`)),
           confirmLabel: 'Confirmar',
           onConfirm: () => confirmConfiguration(state.exchange.id, c.version),

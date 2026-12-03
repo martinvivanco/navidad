@@ -12,7 +12,7 @@ import {
   listWishes, getMyPrediction, savePrediction, confirmCelebration, withdrawCelebration,
 } from '../api.js';
 import { confirmDialog } from '../dialog.js';
-import { formatDateTime, formatDate, formatShortDateTime, limaParts, serverNow } from '../time.js';
+import { formatDateTime, formatDate, formatShortDateTime, limaParts, serverNow, atEnd } from '../time.js';
 import {
   pageHeader, notice, characterNote, checklist, personCard, rolesMeFirst, ROMAN,
 } from './components.js';
@@ -49,7 +49,7 @@ function predictionSection(ctx, wishes, prediction) {
   const completed = Boolean(state.exchange.completed_at);
   const alert = formAlert();
   const status = h('p', { class: 'prediction__status', role: 'status' },
-    prediction ? `Guardada el ${formatShortDateTime(prediction.updated_at)}.` : 'Todavía no has guardado tu predicción.');
+    prediction ? `Guardada el ${atEnd(formatShortDateTime(prediction.updated_at))}` : 'Todavía no has guardado tu predicción.');
 
   const option = (value, label, index) => {
     const id = `prediction-${value || 'none'}`;
@@ -96,7 +96,7 @@ function predictionSection(ctx, wishes, prediction) {
     try {
       await savePrediction(state.exchange.id, selected.value || null, note.input.value.trim());
       guard.dirty = false;
-      status.textContent = `Guardada el ${formatShortDateTime(serverNow())}.`;
+      status.textContent = `Guardada el ${atEnd(formatShortDateTime(serverNow()))}`;
       save.dataset.label = 'Actualizar mi predicción';
       toast('Predicción guardada. Solo tú puedes verla por ahora.');
     } catch (error) {
@@ -141,7 +141,7 @@ function celebrationSection(ctx) {
       toast('Retiraste tu confirmación.');
       ctx.refresh({ focus: true });
     });
-    parts.push(notice(`Confirmaste la celebración el ${formatShortDateTime(meProgress.celebration_confirmed_at)}. Falta ${partnerName}.`, 'success'));
+    parts.push(notice(`Confirmaste la celebración el ${atEnd(formatShortDateTime(meProgress.celebration_confirmed_at))} Falta ${partnerName}.`, 'success'));
     parts.push(h('div', { class: 'form__actions' }, withdraw));
   } else {
     if (partnerProgress?.celebration_confirmed_at) {

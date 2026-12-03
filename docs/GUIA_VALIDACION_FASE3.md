@@ -29,7 +29,6 @@ La Fase 3 completa la experiencia:
   - las pistas
   - las palabras y una foto de cada uno
   - la frase final
-  - se puede imprimir o guardar como PDF
 
 **Cambios en Supabase (pequeños, no destructivos):**
 
@@ -81,7 +80,7 @@ tests/e2e/phase3_flow_test.py  tests/local/fixture_phase3.sql
 1. **SQL Editor → New query**. Pega el contenido de `database/migrations/20261203120000_christmas_07_selection_reason_privacy.sql` y pulsa **Run**.
    ✅ «Success. No rows returned».
 2. Nueva consulta con `database/admin/verify_install.sql` → **Run**.
-   ✅ **15 filas, todas con `ok = true`**. La nueva es la 15: «El motivo de reapertura… solo lo conoce su autor».
+   ✅ **Una tabla de 16 filas:** de la 1 a la 15 con `ok = true` (la nueva es la 15: «El motivo de reapertura… solo lo conoce su autor»). La 16 es informativa, sin `ok`: lista los participantes de cada edición.
 3. *(Opcional, recomendado)* Nueva consulta con `database/tests/security_tests.sql` → **Run**.
    ✅ Una fila: `✅ TODAS LAS PRUEBAS PASARON | 82`. Todo se revierte al final.
 
@@ -180,9 +179,9 @@ En la tabla: **A = laptop** y **B = iPhone**, ambos en `…/navidad/?edicion=pru
 | # | Quién | Acción | ✅ Resultado esperado |
 |---|---|---|---|
 | 24 | A y B | **Recuerdo** | «Nuestra pequeña Navidad — 2026», qué eligió cada uno, las predicciones, las cartas con el deseo elegido marcado y las pistas reveladas. Sin puntos ni ganadores |
-| 25 | B | **Nuestras palabras** → escribe y añade una foto → **Guardar mi recuerdo** | «Guardado el…» |
+| 25 | B | **Nuestras palabras** → escribe y añade una foto → **Guardar mi recuerdo** | El formulario se convierte en su tarjeta de recuerdo («Guardado el…») con el botón **Editar mis palabras** |
 | 26 | A | Sin recargar | Ve las palabras y la foto de B |
-| 27 | A | **Imprimir o guardar como PDF** | Vista de impresión limpia, sin barras de navegación |
+| 27 | A | Baja hasta el final del recuerdo y sigue desplazando | La página termina tras la frase final; la barra de secciones sigue fija abajo, a lo ancho de la pantalla |
 | 28 | A | Pistas y Elección | Solo lectura: ni editar pistas, ni reabrir la elección, ni cambiar el detalle |
 
 Si todo coincide, la Fase 3 queda validada. Para repetir: paso 4 (reiniciar) y de nuevo la Fase 2.

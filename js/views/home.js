@@ -5,7 +5,7 @@
 import { h, fill } from '../ui.js';
 import { markIntroSeen } from '../api.js';
 import { christmasTree } from '../tree.js';
-import { formatDateTime } from '../time.js';
+import { formatDateTime, atEnd } from '../time.js';
 import { characterNote, personCard, rolesMeFirst } from './components.js';
 import { countdown } from './countdown.js';
 import { unseenPartnerClues } from './clues.js';
@@ -69,7 +69,7 @@ export function nextStep(state) {
       const myClues = (me.clues_released ?? 0) + (me.clues_scheduled ?? 0) + (me.clues_draft ?? 0);
       if (myClues === 0) return ['Los dos secretos están guardados', 'Es momento de preparar los regalos. Si quieres, deja alguna pista por el camino.', '/pistas', 'Ir al rincón de las pistas'];
       if (!me.prediction_saved) return ['¿Qué deseo crees que recibirás?', 'Guarda tu predicción en privado: se descubrirá el día del encuentro.', '/encuentro', 'Guardar mi predicción'];
-      return ['La cuenta regresiva está en marcha', c.celebration_at ? `Nos encontraremos el ${formatDateTime(c.celebration_at)}.` : 'Todo está listo para el encuentro.', '/encuentro', 'Ver nuestro encuentro'];
+      return ['La cuenta regresiva está en marcha', c.celebration_at ? `Nos encontraremos el ${atEnd(formatDateTime(c.celebration_at))}` : 'Todo está listo para el encuentro.', '/encuentro', 'Ver nuestro encuentro'];
     }
     case 'celebration':
       if (!c.confirmed_at) return ['El acuerdo cambió', 'Antes de confirmar la celebración, ambos deben confirmar la versión vigente del acuerdo.', '/acuerdo', 'Revisar el acuerdo'];

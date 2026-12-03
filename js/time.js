@@ -77,3 +77,11 @@ export function limaDayStart(value) {
 export function limaYear(value, fallback = '2026') {
   return value ? limaParts(value).date.slice(0, 4) : fallback;
 }
+
+/**
+ * Termina una frase con punto sin duplicarlo: las horas en español de
+ * Perú acaban en «p. m.», y «p. m..» se ve como un error.
+ */
+export function atEnd(text) {
+  return String(text).endsWith('.') ? String(text) : `${text}.`;
+}

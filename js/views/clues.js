@@ -13,7 +13,7 @@ import { removeImage } from '../images.js';
 import { confirmDialog } from '../dialog.js';
 import { icon } from '../icons.js';
 import { AppError } from '../errors.js';
-import { serverNow, formatDateTime, limaParts, limaIso } from '../time.js';
+import { serverNow, formatDateTime, limaParts, limaIso, atEnd } from '../time.js';
 import {
   pageHeader, notice, characterNote, lockedPanel, clueContent, releasedLabel, CLUE_KINDS,
 } from './components.js';
@@ -169,7 +169,7 @@ function clueEditor(ctx, { kind, clue, onDone, onCancel }) {
     h('h3', { class: 'clue-editor__title', id: titleId, tabindex: '-1' }, icon(meta.icon, { size: 22 }), meta.title),
     h('p', { class: 'field__hint' }, KIND_HINTS[kind]),
     status === 'scheduled'
-      ? notice(`Sigue programada para el ${formatDateTime(clue.release_at)}. Los cambios no alteran la hora.`, 'info')
+      ? notice(`Sigue programada para el ${atEnd(formatDateTime(clue.release_at))} Los cambios no alteran la hora.`, 'info')
       : null,
     fields, comment.wrapper, alert.el,
     h('div', { class: 'form__actions' }, cancel, save));
@@ -375,7 +375,7 @@ function mySection(ctx, initialClues) {
         },
       });
       if (!ok) return;
-      toast(`Pista programada para el ${formatDateTime(ok.release_at)}.`);
+      toast(`Pista programada para el ${atEnd(formatDateTime(ok.release_at))}`);
       reload(kind);
     },
     async unschedule(kind, buttonEl) {

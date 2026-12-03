@@ -21,12 +21,24 @@
   0%, 100% { filter: drop-shadow(0 0 2px rgb(217 186 125 / 0.4)); }
   50%      { filter: drop-shadow(0 0 9px rgb(217 186 125 / 0.9)); }
 }
+/* Los copos caen solo dentro de la pantalla (de 0 a 100 %) y se
+   desvanecen al final: en iOS, un hijo transformado que asoma por debajo
+   de una capa fija puede ampliar el área desplazable de la página y
+   producir un «scroll infinito» en blanco. */
 @keyframes snowfall {
-  from { transform: translate3d(0, -10vh, 0); }
-  to   { transform: translate3d(var(--drift, 20px), 110vh, 0); }
+  0%   { transform: translate3d(0, -8px, 0); opacity: 0; }
+  8%   { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { transform: translate3d(var(--drift, 20px), calc(100svh - 12px), 0); opacity: 0; }
 }
 
-.view-enter { animation: rise-in var(--dur-slow) var(--ease-out) both; }
+/* «backwards» y no «both»: una animación de transform que sigue «en efecto»
+   convierte al elemento en contenedor de los position: fixed, y la barra
+   de navegación quedaría pegada al final de la página en vez de a la
+   pantalla. En el marco de participante se animan los hijos, nunca la barra. */
+.view-enter { animation: rise-in var(--dur-slow) var(--ease-out) backwards; }
+.shell.view-enter { animation: none; }
+.shell.view-enter > :not(.tabs) { animation: rise-in var(--dur-slow) var(--ease-out) backwards; }
 .view-enter .gate__card { animation: rise-in var(--dur-slow) var(--ease-out) 120ms both; }
 .view-enter .gate__seal { animation: seal-press 900ms var(--ease-out) 420ms both; }
 
@@ -37,7 +49,12 @@
 .tree__lights circle:nth-child(4n)   { animation-delay: -0.6s; }
 
 /* Nieve: 12 copos, lenta y escasa para no distraer de la lectura */
-.snow { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.snow {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  /* Recorte y contención explícitos: nada de su interior afecta al tamaño de la página. */
+  clip-path: inset(0);
+  contain: strict;
+}
 .snow span {
   position: absolute;
   top: 0;
@@ -45,7 +62,6 @@
   border-radius: 50%;
   background: rgb(244 232 210 / 0.55);
   animation: snowfall linear infinite;
-  will-change: transform;
 }
 .snow span:nth-child(1)  { left: 6%;  animation-duration: 19s; animation-delay: -2s; }
 .snow span:nth-child(2)  { left: 15%; animation-duration: 25s; animation-delay: -11s; --drift: -30px; width: 2px; height: 2px; }

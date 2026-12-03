@@ -4,12 +4,12 @@
  * elecciones, las predicciones y los recuerdos. No hay puntuaciones ni
  * ganadores. Lo único editable es el recuerdo propio (reflexión y foto).
  */
-import { h, fill, textareaField, formAlert, setBusy, toast } from '../ui.js';
+import { h, fill, textareaField, formAlert, setBusy, toast, revealIfHidden } from '../ui.js';
 import {
   listWishes, listSelections, listPredictions, listExchangeClues, listMemories, saveMemory,
 } from '../api.js';
 import { removeImage, privateImage } from '../images.js';
-import { formatDate, formatShortDateTime, limaParts, limaYear, serverNow } from '../time.js';
+import { formatDate, formatShortDateTime, limaParts, limaYear, serverNow, atEnd } from '../time.js';
 import { treeArt, treeModel } from '../tree.js';
 import { icon } from '../icons.js';
 import {
@@ -62,7 +62,7 @@ function cluesColumn(person, clues) {
       : h('p', { class: 'memory__empty' }, 'No dejó pistas: prefirió el misterio completo.'));
 }
 
-function myMemoryForm(ctx, memory) {
+function myMemoryForm(ctx, memory, { onCancel } = {}) {
   const { state, guard } = ctx;
   const reflection = textareaField({
     label: '¿Qué te llevas de esta Navidad?', name: 'reflection', maxlength: 2000, rows: 5, value: memory?.reflection ?? '',
@@ -76,13 +76,15 @@ function myMemoryForm(ctx, memory) {
     onChange: () => { guard.dirty = true; },
   });
   const status = h('p', { class: 'memory__status', role: 'status' },
-    memory ? `Guardado el ${formatShortDateTime(memory.updated_at)}.` : '');
+    memory ? `Guardado el ${atEnd(formatShortDateTime(memory.updated_at))}` : '');
   const alert = formAlert();
   const save = h('button', { class: 'btn btn--primary', type: 'submit' }, 'Guardar mi recuerdo');
+  const cancel = onCancel ? h('button', { class: 'btn btn--ghost', type: 'button' }, 'Cancelar') : null;
+  cancel?.addEventListener('click', () => { guard.dirty = false; onCancel(); });
   const form = h('form', { class: 'memory-form paper', novalidate: true, 'aria-labelledby': 'my-memory-title' },
     h('h3', { class: 'memory-form__title', id: 'my-memory-title' }, `Las palabras de ${state.me.display_name} (tú)`),
     reflection.wrapper, picker.el, status, alert.el,
-    h('div', { class: 'form__actions' }, save));
+    h('div', { class: 'form__actions' }, cancel, save));
 
   form.addEventListener('input', () => { guard.dirty = true; alert.clear(); });
   form.addEventListener('submit', async (event) => {
@@ -100,6 +102,7 @@ function myMemoryForm(ctx, memory) {
       const result = await saveMemory(state.exchange.id, text, photo.path);
       if (result?.previous_photo_path) removeImage(result.previous_photo_path);
       guard.dirty = false;
+      focusMemoryAfterRender = true;
       toast('Tu recuerdo quedó guardado.');
       ctx.refresh();
     } catch (error) {
@@ -111,13 +114,62 @@ function myMemoryForm(ctx, memory) {
   return form;
 }
 
-function partnerMemory(person, memory) {
+/** Tras guardar, el foco vuelve al botón «Editar» de la tarjeta ya guardada. */
+let focusMemoryAfterRender = false;
+
+function memoryCard(title, memory, { emptyText, photoAlt, extra = [] } = {}) {
   const hasContent = memory && (memory.reflection || memory.photo_path);
   return h('article', { class: 'memory-words paper' },
-    h('h3', { class: 'memory-words__title' }, `Las palabras de ${person.display_name}`),
-    hasContent ? null : h('p', { class: 'memory__empty' }, `${person.display_name} todavía no ha escrito sus palabras.`),
+    h('h3', { class: 'memory-words__title' }, title),
+    hasContent ? null : h('p', { class: 'memory__empty' }, emptyText),
     memory?.reflection ? h('blockquote', { class: 'memory-words__text' }, h('p', {}, memory.reflection)) : null,
-    memory?.photo_path ? privateImage(memory.photo_path, `Fotografía del encuentro de ${person.display_name}`, 'memory-words__photo') : null);
+    memory?.photo_path ? privateImage(memory.photo_path, photoAlt, 'memory-words__photo') : null,
+    extra);
+}
+
+function partnerMemory(person, memory) {
+  return memoryCard(`Las palabras de ${person.display_name}`, memory,
+    { emptyText: `${person.display_name} todavía no ha escrito sus palabras.`, photoAlt: `Fotografía del encuentro de ${person.display_name}` });
+}
+
+/**
+ * Recuerdo propio: si ya está guardado se muestra igual que el de la
+ * pareja (como quedará en el recuerdo), con un botón para editarlo; si no,
+ * directamente el formulario.
+ */
+function myMemory(ctx, memory) {
+  const hasContent = memory && (memory.reflection || memory.photo_path);
+  if (!hasContent) return myMemoryForm(ctx, memory);
+
+  const slot = h('div', { class: 'memory-slot' });
+  const showCard = (focus) => {
+    const edit = h('button', { class: 'btn btn--ghost btn--small', type: 'button' }, 'Editar mis palabras');
+    edit.addEventListener('click', () => {
+      const form = myMemoryForm(ctx, memory, { onCancel: () => showCard(true) });
+      slot.replaceChildren(form);
+      requestAnimationFrame(() => {
+        revealIfHidden(form, 'start');
+        form.querySelector('textarea')?.focus({ preventScroll: true });
+      });
+    });
+    const card = memoryCard(`Las palabras de ${ctx.state.me.display_name} (tú)`, memory, {
+      photoAlt: 'Tu fotografía del encuentro',
+      extra: [
+        h('p', { class: 'memory__status' }, `Guardado el ${atEnd(formatShortDateTime(memory.updated_at))}`),
+        h('div', { class: 'form__actions' }, edit),
+      ],
+    });
+    slot.replaceChildren(card);
+    if (focus) {
+      requestAnimationFrame(() => {
+        edit.focus({ preventScroll: true });
+        revealIfHidden(card);
+      });
+    }
+  };
+  showCard(focusMemoryAfterRender);
+  focusMemoryAfterRender = false;
+  return slot;
 }
 
 export async function memoriesView(ctx) {
@@ -171,9 +223,6 @@ export async function memoriesView(ctx) {
     });
   });
 
-  const printButton = h('button', { class: 'btn btn--ghost btn--small no-print', type: 'button' }, 'Imprimir o guardar como PDF');
-  printButton.addEventListener('click', () => window.print());
-
   const celebrationDay = state.config.celebration_at ? limaParts(state.config.celebration_at).date : null;
   const art = treeArt(treeModel(state), { label: 'Nuestro árbol, con todas sus luces, adornos y regalos, y la estrella encendida.' });
 
@@ -184,8 +233,7 @@ export async function memoriesView(ctx) {
         h('p', { class: 'page-header__kicker' }, 'Recuerdo final'),
         h('h1', { class: 'memories__title' }, `Nuestra pequeña Navidad — ${year}`),
         celebrationDay ? h('p', { class: 'memories__date' }, `Celebrada el ${formatDate(celebrationDay)} de ${year}`) : null,
-        h('p', { class: 'memories__edition', lang: 'de' }, state.exchange.edition_label),
-        printButton)),
+        h('p', { class: 'memories__edition', lang: 'de' }, state.exchange.edition_label))),
 
     h('section', { class: 'memories__section', 'aria-labelledby': 'mem-choices' },
       h('h2', { class: 'section-title', id: 'mem-choices' }, 'Lo que elegimos'),
@@ -203,7 +251,7 @@ export async function memoriesView(ctx) {
     h('section', { class: 'memories__section', 'aria-labelledby': 'mem-words' },
       h('h2', { class: 'section-title', id: 'mem-words' }, 'Nuestras palabras'),
       h('div', { class: 'memories__pair' },
-        myMemoryForm(ctx, memoryBy(state.me.participant_id)),
+        myMemory(ctx, memoryBy(state.me.participant_id)),
         partnerMemory(state.partner, memoryBy(state.partner.participant_id)))),
 
     h('blockquote', { class: 'memories__closing' }, h('p', {}, FINAL_PHRASE)),

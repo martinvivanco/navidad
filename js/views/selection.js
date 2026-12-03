@@ -10,7 +10,7 @@ import {
 } from '../api.js';
 import { confirmDialog } from '../dialog.js';
 import { playCeremony } from '../effects.js';
-import { formatShortDateTime } from '../time.js';
+import { formatShortDateTime, atEnd } from '../time.js';
 import { pageHeader, notice, characterNote, lockedPanel, wishDetails, ROMAN } from './components.js';
 
 function receiverNotice(state) {
@@ -90,7 +90,7 @@ function detailSection(ctx, detail) {
   note.input.disabled = completed;
   const status = h('p', { class: 'detail__status', role: 'status' });
   const showStatus = (at) => {
-    status.textContent = at ? `Marcado como preparado el ${formatShortDateTime(at)}.` : 'Todavía sin preparar.';
+    status.textContent = at ? `Marcado como preparado el ${atEnd(formatShortDateTime(at))}` : 'Todavía sin preparar.';
   };
   showStatus(detail?.prepared_at);
   const alert = formAlert();
@@ -155,7 +155,7 @@ function protectedSecret(ctx, wishes, selection) {
     h('section', { class: 'secret paper', 'aria-labelledby': 'secret-title' },
       h('p', { class: 'secret__kicker' }, 'Solo tú puedes ver esto'),
       h('h2', { class: 'secret__title', id: 'secret-title' }, 'Tu pequeño secreto navideño está protegido'),
-      h('p', { class: 'secret__meta' }, `Confirmado el ${formatShortDateTime(selection.confirmed_at)}.`),
+      h('p', { class: 'secret__meta' }, `Confirmado el ${atEnd(formatShortDateTime(selection.confirmed_at))}`),
       chosen
         ? wishDetails(chosen, { numeral: ROMAN[chosenIndex], headingLevel: 3 })
         : notice('No pudimos cargar el detalle del deseo elegido. Recarga la página.', 'warning')),
