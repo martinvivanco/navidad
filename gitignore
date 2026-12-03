@@ -1,0 +1,13 @@
+# Nunca subir secretos ni datos personales
+.env
+.env.*
+*.local.sql
+secrets/
+# Imágenes privadas de los personajes (van a Supabase Storage)
+assets/private/
+# Herramientas
+node_modules/
+.DS_Store
+
+# Copia limpia para subir por la web de GitHub
+_para_github/
