@@ -41,7 +41,7 @@ def make_png(path, w=640, h=480):
 
 
 PHOTO = make_png(os.path.join(OUT, "foto-prueba.png"))
-lima_today = (dt.datetime.utcnow() - dt.timedelta(hours=5)).date()
+lima_today = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).date()
 CELEBRATION = (lima_today + dt.timedelta(days=6)).isoformat()
 
 
@@ -145,7 +145,7 @@ with sync_playwright() as p:
     # Etapa I · Acuerdo
     # ------------------------------------------------------------------
     check(A.get_by_text("Acordemos fecha y presupuesto").is_visible(), "A: el siguiente paso es proponer el acuerdo")
-    check(A.locator(".tabs").is_visible() and A.locator(".tabs a.is-locked").count() == 1, "A (móvil): barra inferior con la elección bloqueada")
+    check(A.locator(".tabs").is_visible() and A.locator(".tabs a.is-locked").count() == 2, "A (móvil): barra inferior con la elección y las pistas bloqueadas")
     shoot(A, "01-A-inicio-360")
     A.get_by_role("link", name="Proponer el acuerdo").click()
     A.wait_for_selector("text=Proponer fecha y presupuesto")

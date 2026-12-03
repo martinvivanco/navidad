@@ -4,7 +4,11 @@
  */
 import { h, fill } from '../ui.js';
 import { markIntroSeen } from '../api.js';
-import { characterNote } from './components.js';
+import { christmasTree } from '../tree.js';
+import { formatDateTime } from '../time.js';
+import { characterNote, personCard, rolesMeFirst } from './components.js';
+import { countdown } from './countdown.js';
+import { unseenPartnerClues } from './clues.js';
 
 const STEPS = [
   'Preparación del intercambio',
@@ -54,14 +58,25 @@ export function nextStep(state) {
       }
       return ['Tu carta está sellada', `Tres pequeños deseos esperan ser descubiertos. Falta que ${partnerName} selle la suya.`, '/su-carta', 'Ver su sobre'];
     case 'selection':
-      if (me.selection_status === 'confirmed') return ['Tu secreto está protegido', `Ya elegiste. Falta que ${partnerName} elija uno de tus deseos.`, '/eleccion', 'Ver mi elección'];
+      if (me.selection_status === 'confirmed' && unseenPartnerClues(state) > 0) return ['Copito trae una pista nueva', `${partnerName} dejó algo para despertar tu curiosidad.`, '/pistas', 'Descubrir la pista'];
+      if (me.selection_status === 'confirmed') return ['Tu secreto está protegido', `Mientras ${partnerName} elige, puedes preparar pistas para despertar su curiosidad.`, '/pistas', 'Preparar pistas'];
+      if (me.selection_status === 'reopened') return ['Tu elección está abierta', 'Vuelve a elegir uno de sus deseos cuando lo tengas claro.', '/eleccion', 'Elegir de nuevo'];
       return ['Seis deseos han sido escritos', 'Es momento de descubrirlos y elegir uno en secreto.', '/su-carta', 'Abrir los sobres'];
-    case 'preparation':
-      return ['Los dos secretos están guardados', 'Ambos eligieron. Es momento de preparar los regalos.', '/eleccion', 'Recordar mi elección'];
+    case 'preparation': {
+      const unseen = unseenPartnerClues(state);
+      if (unseen > 0) return [unseen === 1 ? 'Copito trae una pista nueva' : `Copito trae ${unseen} pistas nuevas`, `${partnerName} dejó algo para despertar tu curiosidad.`, '/pistas', 'Descubrir la pista'];
+      if (!c.confirmed_at) return ['El acuerdo cambió', 'Hay una nueva versión del acuerdo que necesita la confirmación de ambos.', '/acuerdo', 'Revisar el acuerdo'];
+      const myClues = (me.clues_released ?? 0) + (me.clues_scheduled ?? 0) + (me.clues_draft ?? 0);
+      if (myClues === 0) return ['Los dos secretos están guardados', 'Es momento de preparar los regalos. Si quieres, deja alguna pista por el camino.', '/pistas', 'Ir al rincón de las pistas'];
+      if (!me.prediction_saved) return ['¿Qué deseo crees que recibirás?', 'Guarda tu predicción en privado: se descubrirá el día del encuentro.', '/encuentro', 'Guardar mi predicción'];
+      return ['La cuenta regresiva está en marcha', c.celebration_at ? `Nos encontraremos el ${formatDateTime(c.celebration_at)}.` : 'Todo está listo para el encuentro.', '/encuentro', 'Ver nuestro encuentro'];
+    }
     case 'celebration':
-      return ['Llegó el día', 'Hay secretos que merecen descubrirse frente a frente.', '/eleccion', 'Recordar mi elección'];
+      if (!c.confirmed_at) return ['El acuerdo cambió', 'Antes de confirmar la celebración, ambos deben confirmar la versión vigente del acuerdo.', '/acuerdo', 'Revisar el acuerdo'];
+      if (me.celebration_confirmed_at) return ['Confirmaste la celebración', `Falta que ${partnerName} confirme para abrir nuestro recuerdo.`, '/encuentro', 'Ver nuestro encuentro'];
+      return ['Llegó el día', 'Hay secretos que merecen descubrirse frente a frente. Cuando se hayan entregado los regalos, confirmen la celebración.', '/encuentro', 'Ir a nuestro encuentro'];
     default:
-      return ['Nuestra pequeña Navidad', 'Algunos regalos terminan cuando se abre el envoltorio. Otros apenas comienzan a convertirse en recuerdos.', '/', 'Inicio'];
+      return ['Nuestra pequeña Navidad', 'Algunos regalos terminan cuando se abre el envoltorio. Otros apenas comienzan a convertirse en recuerdos.', '/recuerdo', 'Abrir nuestro recuerdo'];
   }
 }
 
@@ -76,34 +91,17 @@ function characterFor(state) {
       if (!me?.letter_sealed_at && partner?.letter_sealed_at) return ['Copito', 'Copito informa que alguien acaba de sellar su carta.'];
       return ['Copito', 'Copito prepara su bolsa de mensajero: tres deseos esperan ser escritos.'];
     case 'selection':
+      if (unseenPartnerClues(state) > 0) return ['Copito', 'Copito trae una pista nueva para ti. Llegó volando, todavía con nieve en las alas.'];
       if (partner?.selection_status === 'confirmed') return ['Sapi', 'Informe de Sapi: alguien ha elegido uno de tus deseos. El expediente permanece bajo estricta confidencialidad.'];
       return ['Sapi', 'Informe de Sapi: el expediente permanece bajo estricta confidencialidad.'];
     case 'preparation':
+      if (unseenPartnerClues(state) > 0) return ['Copito', 'Copito trae una pista nueva. Llegó volando, todavía con nieve en las alas.'];
       return ['Polar', 'Polar considera que nuestro árbol está cada día más cerca de recibir sus regalos.'];
     case 'celebration':
       return ['Polar', 'Hay secretos que merecen descubrirse frente a frente.'];
     default:
       return ['Polar', 'Algunos regalos terminan cuando se abre el envoltorio. Otros apenas comienzan a convertirse en recuerdos.'];
   }
-}
-
-function personCard(progress) {
-  const items = [
-    [progress.config_confirmed, progress.config_confirmed ? 'Acuerdo confirmado' : 'Acuerdo por confirmar'],
-    [Boolean(progress.letter_sealed_at), progress.letter_sealed_at ? 'Carta sellada' : 'Carta sin sellar'],
-    [progress.selection_status === 'confirmed', {
-      confirmed: 'Regalo elegido', reopened: 'Elección en revisión', pending: 'Regalo por elegir',
-    }[progress.selection_status] || 'Regalo por elegir'],
-    [progress.clues_released > 0, progress.clues_released === 0
-      ? 'Sin pistas publicadas'
-      : `${progress.clues_released} ${progress.clues_released === 1 ? 'pista publicada' : 'pistas publicadas'}`],
-  ];
-  if (progress.celebration_confirmed_at) items.push([true, 'Celebración confirmada']);
-  return h('article', { class: 'person' },
-    h('h3', { class: 'person__name' }, progress.is_me ? `${progress.display_name} (tú)` : progress.display_name),
-    h('ul', { class: 'person__list' },
-      items.map(([done, label]) => h('li', { 'data-done': String(Boolean(done)) },
-        label, h('span', { class: 'visually-hidden' }, done ? ' (hecho)' : ' (pendiente)')))));
 }
 
 function introSection(ctx) {
@@ -136,8 +134,8 @@ export function homeView(ctx) {
   const stepIndex = currentStepIndex(state);
   const [title, text, link, label] = nextStep(state);
   const [character, message] = characterFor(state);
-  const roles = Object.keys(state.progress).sort((a, b) =>
-    (state.progress[b].is_me ? 1 : 0) - (state.progress[a].is_me ? 1 : 0));
+  const roles = rolesMeFirst(state);
+  const showCountdown = state.config.celebration_at && !state.exchange.completed_at;
 
   return fill(h('div', { class: 'home' }),
     state.me.intro_seen ? null : introSection(ctx),
@@ -152,6 +150,18 @@ export function homeView(ctx) {
       link !== '/' ? h('a', { class: 'btn btn--primary', href: `#${link}` }, label) : null),
 
     h('div', { class: 'home__grid' },
+      h('section', { class: 'panel panel--tree', 'aria-labelledby': 'tree-title' },
+        h('p', { class: 'panel__kicker' }, 'Polar lo cuida'),
+        h('h2', { class: 'panel__title', id: 'tree-title' }, 'Nuestro árbol'),
+        christmasTree(state)),
+
+      h('div', { class: 'home__column' },
+        showCountdown ? h('section', { class: 'panel', 'aria-labelledby': 'countdown-title' },
+          h('p', { class: 'panel__kicker' }, 'Cuenta regresiva'),
+          h('h2', { class: 'panel__title panel__title--date', id: 'countdown-title' }, formatDateTime(state.config.celebration_at)),
+          countdown(state.config.celebration_at, { arrivedText: 'Llegó la hora del encuentro.' }),
+          h('a', { class: 'link-btn', href: '#/encuentro' }, 'Ver nuestro encuentro')) : null,
+
       h('section', { class: 'panel', 'aria-labelledby': 'path-title' },
         h('p', { class: 'panel__kicker' }, 'Nuestro camino'),
         h('h2', { class: 'panel__title', id: 'path-title' }, STEPS[stepIndex]),
@@ -170,6 +180,7 @@ export function homeView(ctx) {
         state.partner ? null : h('p', { class: 'panel__text' }, 'Tu pareja todavía no ha sido registrada en esta experiencia.'),
         h('div', { class: 'people' }, roles.map((role) => personCard(state.progress[role]))),
         h('p', { class: 'panel__text' }, 'Aquí solo aparece lo que puede compartirse. Los secretos se quedan donde deben.')),
+      ),
     ),
     characterNote(character, message),
   );

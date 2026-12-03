@@ -2,6 +2,8 @@
 import { h, isSafeHref, formatPEN } from '../ui.js';
 import { icon } from '../icons.js';
 import { privateImage } from '../images.js';
+import { characterAvatar, CHARACTERS } from '../characters.js';
+import { formatShortDateTime } from '../time.js';
 
 export const ROMAN = ['I', 'II', 'III'];
 
@@ -14,13 +16,13 @@ export function pageHeader({ kicker, title, lead }) {
 }
 
 /** Intervención contextual de Polar, Sapi o Copito. */
-export function characterNote(name, text) {
-  const roles = { Polar: 'Guardián del árbol', Sapi: 'Inspector de secretos', Copito: 'Mensajero de los deseos' };
+export function characterNote(name, text, ...extra) {
   return h('aside', { class: 'character-note', 'aria-label': `Mensaje de ${name}` },
-    h('span', { class: 'character-note__badge', 'aria-hidden': 'true' }, name[0]),
+    characterAvatar(name),
     h('div', {},
-      h('p', { class: 'character-note__name' }, name, h('span', { class: 'character-note__role' }, ` · ${roles[name] ?? ''}`)),
-      h('p', { class: 'character-note__text' }, text)),
+      h('p', { class: 'character-note__name' }, name, h('span', { class: 'character-note__role' }, ` · ${CHARACTERS[name]?.role ?? ''}`)),
+      h('p', { class: 'character-note__text' }, text),
+      extra.length ? h('p', { class: 'character-note__extra' }, ...extra) : null),
   );
 }
 
@@ -75,4 +77,62 @@ export function wishDetails(wish, { headingLevel = 3, numeral, compact = false }
         'Ver la referencia', icon('external', { size: 16 }), h('span', { class: 'visually-hidden' }, ' (se abre en otra pestaña)'))
       : null,
   );
+}
+
+/** Estado compartible de un participante (sin secretos). */
+export function personCard(progress) {
+  const items = [
+    [progress.config_confirmed, progress.config_confirmed ? 'Acuerdo confirmado' : 'Acuerdo por confirmar'],
+    [Boolean(progress.letter_sealed_at), progress.letter_sealed_at ? 'Carta sellada' : 'Carta sin sellar'],
+    [progress.selection_status === 'confirmed', {
+      confirmed: 'Regalo elegido', reopened: 'Elección en revisión', pending: 'Regalo por elegir',
+    }[progress.selection_status] || 'Regalo por elegir'],
+    [progress.clues_released > 0, progress.clues_released === 0
+      ? 'Sin pistas reveladas'
+      : `${progress.clues_released} ${progress.clues_released === 1 ? 'pista revelada' : 'pistas reveladas'}`],
+    [Boolean(progress.celebration_confirmed_at), progress.celebration_confirmed_at ? 'Celebración confirmada' : 'Celebración por confirmar'],
+  ];
+  return h('article', { class: 'person' },
+    h('h3', { class: 'person__name' }, progress.is_me ? `${progress.display_name} (tú)` : progress.display_name),
+    h('ul', { class: 'person__list' },
+      items.map(([done, label]) => h('li', { 'data-done': String(Boolean(done)) },
+        label, h('span', { class: 'visually-hidden' }, done ? ' (hecho)' : ' (pendiente)')))));
+}
+
+/** Participantes en orden estable: primero quien mira. */
+export function rolesMeFirst(state) {
+  return Object.keys(state.progress).sort((a, b) =>
+    (state.progress[b].is_me ? 1 : 0) - (state.progress[a].is_me ? 1 : 0) || a.localeCompare(b));
+}
+
+export const CLUE_KINDS = {
+  song: { title: 'Una canción', icon: 'music' },
+  image: { title: 'Un fragmento visual', icon: 'image' },
+  riddle: { title: 'Un acertijo', icon: 'riddle' },
+};
+
+/** Contenido de una pista (lectura). */
+export function clueContent(clue, { authorName } = {}) {
+  const parts = [];
+  if (clue.kind === 'song') {
+    parts.push(h('p', { class: 'clue__song' },
+      h('span', { class: 'clue__song-title' }, clue.song_title || 'Canción sin título'),
+      clue.song_artist ? h('span', { class: 'clue__song-artist' }, ` · ${clue.song_artist}`) : null));
+    if (clue.link_url && isSafeHref(clue.link_url)) {
+      parts.push(h('a', { class: 'clue__link', href: clue.link_url, target: '_blank', rel: 'noopener noreferrer' },
+        'Escuchar la canción', icon('external', { size: 16 }), h('span', { class: 'visually-hidden' }, ' (se abre en otra pestaña)')));
+    }
+  } else if (clue.kind === 'image') {
+    if (clue.image_path) {
+      parts.push(privateImage(clue.image_path, `Fragmento visual${authorName ? ` dejado por ${authorName}` : ''}`, 'clue__image'));
+    }
+  } else if (clue.riddle_text) {
+    parts.push(h('p', { class: 'clue__riddle' }, clue.riddle_text));
+  }
+  if (clue.comment) parts.push(h('p', { class: 'clue__comment' }, clue.comment));
+  return h('div', { class: 'clue__content' }, parts);
+}
+
+export function releasedLabel(clue) {
+  return `Revelada el ${formatShortDateTime(clue.release_at)}`;
 }

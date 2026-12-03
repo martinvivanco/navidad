@@ -100,6 +100,11 @@ checks(orden, comprobacion, ok, detalle) as (
          (select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace
             and c.relkind in ('r', 'v', 'm') and c.relname like 'christmas\_%') = 12,
          'solo las 12 tablas'
+  union all
+  select 15, 'El motivo de reapertura de una elección solo lo conoce su autor (Fase 3)',
+         not has_column_privilege('authenticated', 'public.christmas_selections', 'reopen_reason', 'SELECT')
+         and has_column_privilege('authenticated', 'public.christmas_selections', 'wish_id', 'SELECT'),
+         'reopen_reason no legible por la API · requiere la migración 07'
 )
 select orden, comprobacion, ok, detalle from checks order by orden;
 

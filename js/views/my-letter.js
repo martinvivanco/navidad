@@ -7,7 +7,7 @@
  * - Las reglas (máximo tres, edición bloqueada tras sellar, presupuesto,
  *   acuerdo confirmado) las impone el servidor; aquí solo se anticipan.
  */
-import { h, fill, field, textareaField, formAlert, setBusy, toast, formatPEN, revealIfHidden } from '../ui.js';
+import { h, fill, field, textareaField, formAlert, setBusy, toast, formatPEN, revealIfHidden, normalizeUrl } from '../ui.js';
 import { listWishes, saveWish, deleteWish, reorderWishes, sealLetter, unsealLetter } from '../api.js';
 import { prepareImage, uploadImage, removeImage, privateImage } from '../images.js';
 import { confirmDialog } from '../dialog.js';
@@ -40,17 +40,6 @@ function clearDraft(state, wishId) {
 }
 function differsFromSaved(draft, wish) {
   return Boolean(draft) && FIELDS.some((f) => String(draft[f] ?? '') !== String(wish?.[f] ?? ''));
-}
-
-/** Acepta «tienda.com/x» y lo convierte en https://; rechaza otros protocolos. */
-function normalizeUrl(value) {
-  const v = value.trim();
-  if (!v) return { value: '' };
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) {
-    return /^[^\s/]+\.[^\s/]+/.test(v) ? { value: `https://${v}` } : { error: 'Ese enlace no parece válido.' };
-  }
-  if (!/^https:\/\/[^\s<>"]+$/i.test(v)) return { error: 'El enlace debe empezar por https:// (conexión segura).' };
-  return { value: v };
 }
 
 // ---------------------------------------------------------------------

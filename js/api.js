@@ -131,3 +131,117 @@ export function confirmSelection(exchangeId, wishId) {
 export function reopenSelection(exchangeId, reason) {
   return rpc('christmas_reopen_selection', { p_exchange_id: exchangeId, p_reason: reason || null });
 }
+
+// ---------------------------------------------------------------------
+// Etapa VI · Pistas
+// La RLS solo entrega las pistas de la pareja cuya hora de revelación ya
+// pasó según el reloj del servidor; las propias llegan siempre.
+// ---------------------------------------------------------------------
+const CLUE_COLUMNS = [
+  'id', 'author_participant_id', 'kind', 'song_title', 'song_artist', 'link_url',
+  'comment', 'image_path', 'riddle_text', 'release_at', 'updated_at',
+].join(',');
+
+export async function listClues(authorParticipantId) {
+  const { data, error } = await supabase
+    .from('christmas_clues')
+    .select(CLUE_COLUMNS)
+    .eq('author_participant_id', authorParticipantId)
+    .order('release_at', { ascending: true });
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
+
+/** Todas las pistas legibles del intercambio (las de la pareja, solo reveladas). */
+export async function listExchangeClues(exchangeId) {
+  const { data, error } = await supabase
+    .from('christmas_clues')
+    .select(CLUE_COLUMNS)
+    .eq('exchange_id', exchangeId)
+    .order('release_at', { ascending: true });
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
+
+export function saveClue(exchangeId, kind, data) {
+  return rpc('christmas_save_clue', { p_exchange_id: exchangeId, p_kind: kind, p_data: data });
+}
+
+/** releaseAt null = revelar ahora; instante futuro = programar. */
+export function publishClue(exchangeId, kind, releaseAt = null) {
+  return rpc('christmas_publish_clue', { p_exchange_id: exchangeId, p_kind: kind, p_release_at: releaseAt });
+}
+
+export function unpublishClue(exchangeId, kind) {
+  return rpc('christmas_unpublish_clue', { p_exchange_id: exchangeId, p_kind: kind });
+}
+
+export function deleteClue(exchangeId, kind) {
+  return rpc('christmas_delete_clue', { p_exchange_id: exchangeId, p_kind: kind });
+}
+
+// ---------------------------------------------------------------------
+// Etapa VII · El detalle que no pediste (siempre privado)
+// ---------------------------------------------------------------------
+export async function getMyDetail(participantId) {
+  const { data, error } = await supabase
+    .from('christmas_secret_details')
+    .select('prepared_at,private_note,updated_at')
+    .eq('participant_id', participantId);
+  if (error) throw toAppError(error);
+  return data?.[0] ?? null;
+}
+
+export function setSecretDetail(exchangeId, prepared, note) {
+  return rpc('christmas_set_secret_detail', { p_exchange_id: exchangeId, p_prepared: prepared, p_note: note || null });
+}
+
+// ---------------------------------------------------------------------
+// Etapa VIII · Predicción y celebración
+// ---------------------------------------------------------------------
+export async function getMyPrediction(participantId) {
+  const { data, error } = await supabase
+    .from('christmas_predictions')
+    .select('predicted_wish_id,note,updated_at')
+    .eq('participant_id', participantId);
+  if (error) throw toAppError(error);
+  return data?.[0] ?? null;
+}
+
+/** wishId null = «prefiero no adivinar». */
+export function savePrediction(exchangeId, wishId, note) {
+  return rpc('christmas_save_prediction', { p_exchange_id: exchangeId, p_wish_id: wishId, p_note: note || null });
+}
+
+export function confirmCelebration(exchangeId) {
+  return rpc('christmas_confirm_celebration', { p_exchange_id: exchangeId });
+}
+
+export function withdrawCelebration(exchangeId) {
+  return rpc('christmas_withdraw_celebration', { p_exchange_id: exchangeId });
+}
+
+// ---------------------------------------------------------------------
+// Recuerdo final (legible por ambos solo tras completar)
+// ---------------------------------------------------------------------
+async function selectByExchange(table, columns, exchangeId) {
+  const { data, error } = await supabase.from(table).select(columns).eq('exchange_id', exchangeId);
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
+
+export function listSelections(exchangeId) {
+  return selectByExchange('christmas_selections', 'chooser_participant_id,wish_id,status,confirmed_at', exchangeId);
+}
+
+export function listPredictions(exchangeId) {
+  return selectByExchange('christmas_predictions', 'participant_id,predicted_wish_id,note', exchangeId);
+}
+
+export function listMemories(exchangeId) {
+  return selectByExchange('christmas_memories', 'participant_id,reflection,photo_path,updated_at', exchangeId);
+}
+
+export function saveMemory(exchangeId, reflection, photoPath) {
+  return rpc('christmas_save_memory', { p_exchange_id: exchangeId, p_reflection: reflection || null, p_photo_path: photoPath || null });
+}

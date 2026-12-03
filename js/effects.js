@@ -6,12 +6,14 @@
  */
 import { h } from './ui.js';
 
-export function playCeremony({ variant = 'seal', title, message, actionLabel = 'Continuar' }) {
+export function playCeremony({ variant = 'seal', title, message, actionLabel = 'Continuar', art: customArt = null }) {
   return new Promise((resolve) => {
     const opener = document.activeElement;
     const button = h('button', { class: 'btn btn--gold', type: 'button' }, actionLabel);
     const sparkles = Array.from({ length: 8 }, () => h('span', { class: 'ceremony__sparkle', 'aria-hidden': 'true' }));
-    const art = variant === 'secret'
+    const art = customArt
+      ? h('div', { class: `ceremony__art ceremony__art--${variant}`, 'aria-hidden': 'true' }, customArt)
+      : variant === 'secret'
       ? h('div', { class: 'ceremony__art ceremony__art--secret', 'aria-hidden': 'true' },
         h('div', { class: 'ceremony__box' }, h('div', { class: 'ceremony__ribbon' })),
         h('div', { class: 'seal ceremony__seal' }, '✦'),

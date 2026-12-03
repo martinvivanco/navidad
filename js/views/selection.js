@@ -5,7 +5,9 @@
  * dice «elegido», «pendiente» o «en revisión».
  */
 import { h, fill, textareaField, formAlert, setBusy, toast } from '../ui.js';
-import { listWishes, getMySelection, confirmSelection, reopenSelection } from '../api.js';
+import {
+  listWishes, getMySelection, confirmSelection, reopenSelection, getMyDetail, setSecretDetail,
+} from '../api.js';
 import { confirmDialog } from '../dialog.js';
 import { playCeremony } from '../effects.js';
 import { formatShortDateTime } from '../time.js';
@@ -72,8 +74,60 @@ function chooser(ctx, wishes, previous) {
   return form;
 }
 
+/**
+ * Etapa VII · «El detalle que no pediste». Marca y nota privadas: la RLS
+ * solo permite leerlas a su autor, también después del encuentro.
+ */
+function detailSection(ctx, detail) {
+  const { state, guard } = ctx;
+  const completed = Boolean(state.exchange.completed_at);
+  const prepared = h('input', { class: 'check__input', type: 'checkbox', id: 'detail-prepared', name: 'prepared', disabled: completed });
+  prepared.checked = Boolean(detail?.prepared_at);
+  const note = textareaField({
+    label: 'Nota privada (opcional)', name: 'detail-note', maxlength: 500, rows: 3, value: detail?.private_note ?? '',
+    hint: 'Solo tú la verás, también después del encuentro. Por ejemplo, dónde lo guardaste o qué quieres decir al entregarlo.',
+  });
+  note.input.disabled = completed;
+  const status = h('p', { class: 'detail__status', role: 'status' });
+  const showStatus = (at) => {
+    status.textContent = at ? `Marcado como preparado el ${formatShortDateTime(at)}.` : 'Todavía sin preparar.';
+  };
+  showStatus(detail?.prepared_at);
+  const alert = formAlert();
+  const save = h('button', { class: 'btn btn--primary', type: 'submit', hidden: completed }, 'Guardar en privado');
+  const form = h('form', { class: 'detail paper', novalidate: true, 'aria-labelledby': 'detail-title' },
+    h('p', { class: 'detail__kicker' }, 'Etapa VII · Opcional y privado'),
+    h('h2', { class: 'detail__title', id: 'detail-title' }, 'El detalle que no pediste'),
+    h('p', { class: 'detail__quote' }, 'Hay cosas que no escribimos en nuestras listas, pero que alguien que nos conoce bien puede descubrir.'),
+    h('p', {}, 'Es completamente opcional y no implica ningún gasto: puede ser una nota escrita a mano, un recuerdo compartido o un pequeño gesto. Nadie más sabrá si lo preparaste.'),
+    h('div', { class: 'check' }, prepared, h('label', { class: 'check__label', for: 'detail-prepared' }, 'Tengo preparado un detalle para el encuentro')),
+    note.wrapper, status, alert.el,
+    h('div', { class: 'form__actions' }, save));
+
+  form.addEventListener('input', () => { guard.dirty = true; alert.clear(); });
+  form.addEventListener('change', () => { guard.dirty = true; });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (completed) return;
+    setBusy(save, true, 'Guardando…');
+    try {
+      await setSecretDetail(state.exchange.id, prepared.checked, note.input.value.trim());
+      guard.dirty = false;
+      const fresh = await getMyDetail(state.me.participant_id).catch(() => null);
+      showStatus(fresh?.prepared_at ?? (prepared.checked ? new Date().toISOString() : null));
+      toast('Guardado en privado. Sapi no inspeccionará este cajón.');
+    } catch (error) {
+      alert.show(error.message);
+    } finally {
+      setBusy(save, false);
+    }
+  });
+  return form;
+}
+
 function protectedSecret(ctx, wishes, selection) {
   const { state } = ctx;
+  const completed = Boolean(state.exchange.completed_at);
   const chosenIndex = wishes.findIndex((w) => w.id === selection.wish_id);
   const chosen = wishes[chosenIndex];
 
@@ -105,8 +159,10 @@ function protectedSecret(ctx, wishes, selection) {
       chosen
         ? wishDetails(chosen, { numeral: ROMAN[chosenIndex], headingLevel: 3 })
         : notice('No pudimos cargar el detalle del deseo elegido. Recarga la página.', 'warning')),
-    characterNote('Sapi', 'Expediente clasificado. Los intentos de espionaje serán registrados en la imaginación de este inspector.'),
-    h('details', { class: 'reopen paper' },
+    completed
+      ? characterNote('Sapi', 'Expediente desclasificado: el secreto ya se descubrió frente a frente.')
+      : characterNote('Sapi', 'Expediente clasificado. Los intentos de espionaje serán registrados en la imaginación de este inspector.'),
+    completed ? null : h('details', { class: 'reopen paper' },
       h('summary', {}, '¿Surgió un problema de disponibilidad?'),
       h('div', { class: 'form' },
         h('p', {}, 'Si el regalo ya no está disponible, puedes reabrir tu elección y escoger otro de sus deseos.'),
@@ -132,13 +188,14 @@ export async function selectionView(ctx) {
     }));
   }
 
-  const [wishes, selection] = await Promise.all([
+  const [wishes, selection, detail] = await Promise.all([
     listWishes(state.partner.participant_id),
     getMySelection(state.me.participant_id),
+    getMyDetail(state.me.participant_id),
   ]);
 
   if (selection?.status === 'confirmed') {
-    return fill(container, header, receiverNotice(state), protectedSecret(ctx, wishes, selection));
+    return fill(container, header, receiverNotice(state), protectedSecret(ctx, wishes, selection), detailSection(ctx, detail));
   }
 
   return fill(container,
@@ -147,5 +204,6 @@ export async function selectionView(ctx) {
     selection?.status === 'reopened'
       ? notice(`Reabriste tu elección. ${state.partner.display_name} solo ve que está en revisión.`, 'info')
       : characterNote('Sapi', 'Sapi recuerda que nadie más puede ver lo que elijas aquí. Ni siquiera él, aunque lo intente.'),
-    chooser(ctx, wishes, selection));
+    chooser(ctx, wishes, selection),
+    detailSection(ctx, detail));
 }

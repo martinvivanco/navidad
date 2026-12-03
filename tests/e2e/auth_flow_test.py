@@ -3,7 +3,7 @@ Requiere: pip install playwright && playwright install chromium (o Chrome instal
 Uso: sirve el sitio en http://localhost:8080/navidad/ y ejecuta python3 tests/e2e/auth_flow_test.py
 """
 import base64, json, time, sys, os
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get("BASE_URL", "http://localhost:8080/navidad/")
 SUPA = "https://xfpydxgevlmiqpzljgiu.supabase.co"
@@ -80,6 +80,9 @@ class Mock:
         if url.endswith("/rpc/christmas_mark_intro_seen"):
             self.intro_seen = True
             return route.fulfill(status=204, headers={"access-control-allow-origin": "*"})
+        if "/storage/v1/object/sign/" in url:
+            # Retratos de los personajes aún no subidos: Supabase responde 400 «Object not found».
+            return ok({"statusCode": "404", "error": "not_found", "message": "Object not found"}, 400)
         return ok({"message": "unmocked " + url}, 404)
 
 results = []
@@ -138,7 +141,12 @@ with sync_playwright() as p:
     pg.click("text=Omitir introducción")
     pg.locator('.intro').wait_for(state='detached')
     check(m.intro_seen, "omitir introducción persiste en el servidor")
-    check(pg.evaluate("document.activeElement?.classList.contains('home__greeting')"), "el foco va al encabezado")
+    try:  # el foco se mueve en el siguiente fotograma tras montar la vista
+        expect(pg.locator(".home__greeting")).to_be_focused(timeout=3000)
+        focused = True
+    except Exception:
+        focused = False
+    check(focused, "el foco va al encabezado")
     ls = pg.evaluate("Object.keys(localStorage)")
     check(ls == ["el-arte-de-desear.auth.v1"], f"sesión guardada con clave propia: {ls}")
     pg.wait_for_timeout(1400); pg.screenshot(path=f"{OUT}/panel-390.png", full_page=True)

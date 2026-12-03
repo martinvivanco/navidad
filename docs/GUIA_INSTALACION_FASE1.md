@@ -84,7 +84,7 @@ Ejecuta `database/dist/christmas_install.sql` completo.
 ### 2.2 Verificación automática
 Ejecuta `database/admin/verify_install.sql`.
 
-✅ **Esperado:** 14 filas, **todas con `ok = true`**. La fila 13 muestra el `exchange_id` de `weihnachten-2026`: **anótalo**, lo necesitarás en el paso 12. La segunda consulta (participantes) sale vacía.
+✅ **Esperado:** 15 filas, **todas con `ok = true`** (en instalaciones anteriores a la Fase 3, la fila 15 requiere la migración 07: ver la guía de la Fase 3). La fila 13 muestra el `exchange_id` de `weihnachten-2026`: **anótalo**, lo necesitarás en el paso 12. La segunda consulta (participantes) sale vacía.
 
 ### 2.3 Verificación visual (opcional)
 - **Table Editor:** aparecen las tablas `christmas_*`, ninguna marcada como «RLS disabled».
@@ -97,13 +97,13 @@ Ejecuta `database/admin/verify_install.sql`.
 
 Ejecuta `database/tests/security_tests.sql`.
 
-Crea usuarios, una edición y datos temporales, ejecuta **81 comprobaciones** de privacidad y reglas, y termina en `ROLLBACK`.
+Crea usuarios, una edición y datos temporales, ejecuta **82 comprobaciones** de privacidad y reglas, y termina en `ROLLBACK`.
 
 ✅ **Esperado:** una sola fila en *Results*:
 
 | resultado | comprobaciones_superadas | nota |
 |---|---|---|
-| ✅ TODAS LAS PRUEBAS PASARON | 81 | Todo se revierte a continuación (ROLLBACK)… |
+| ✅ TODAS LAS PRUEBAS PASARON | 82 | Todo se revierte a continuación (ROLLBACK)… |
 
 ❌ **Si aparece** un error rojo `FALLO: …` → detente y envíamelo.
 ⚠️ **Si falla al insertar en `auth.users`** (por un trigger del paso 1.2) → no se aplicó nada; continúa en el paso 4.

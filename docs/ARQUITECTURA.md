@@ -93,6 +93,7 @@ css/tokens.css           paleta, tipografía fluida, espaciado, movimiento
 css/base.css             reset, accesibilidad, áreas seguras
 css/components.css       papel, sello de cera, botones, campos, árbol, avisos
 css/screens.css          composición de pantallas (mobile-first, breakpoints por bloque)
+css/phase3.css           árbol vivo, pistas, encuentro, recuerdo e impresión
 css/animations.css       animaciones; todas respetan prefers-reduced-motion
 js/config.js             URL y clave publishable (públicas por diseño)
 js/supabase-client.js    cliente único (implicit flow, storageKey propio)
@@ -107,11 +108,18 @@ js/images.js             optimización (1600 px, WebP), subida privada y URLs fi
 js/dialog.js             diálogos modales accesibles (<dialog>), acción con reintento
 js/effects.js            ceremonias (sello de cera, secreto protegido)
 js/icons.js              iconos SVG de línea
+js/characters.js         retratos de Polar, Sapi y Copito desde Storage privado (con respaldo)
+js/tree.js               árbol vivo: modelo desde el estado compartible, SVG, puntos pulsables y texto alternativo
 js/views/shell.js        cabecera y navegación (barra inferior en móvil)
 js/views/configuration.js  Etapa I · acuerdo
 js/views/my-letter.js      Etapas II–III · carta, fotos, borradores, sellado
 js/views/partner-letter.js Etapa IV · sobres
-js/views/selection.js      Etapa V · elección secreta y reapertura
+js/views/selection.js      Etapas V y VII · elección secreta, reapertura y detalle privado
+js/views/clues.js          Etapa VI · pistas (borrador, revelar, programar)
+js/views/encounter.js      Etapa VIII · fecha, cuenta regresiva, predicción y celebración bilateral
+js/views/memories.js       Recuerdo final
+js/views/countdown.js      cuenta regresiva con el reloj del servidor
+js/views/photo-picker.js   selector de foto privada (pistas y recuerdo)
 js/views/*.js            resto de pantallas
 js/vendor/               supabase-js 2.120.0 empaquetado (sin CDN)
 assets/fonts/            Cormorant Garamond, DM Sans, Pinyon Script (OFL, autoalojadas)
@@ -126,3 +134,13 @@ Decisiones:
 - **Sin CDN:** supabase-js y las fuentes se sirven desde el propio sitio. La CSP solo permite `'self'` y el dominio de Supabase.
 - **`h()` en lugar de `innerHTML`:** todo texto de usuario entra como nodo de texto, y los enlaces solo aceptan `https:` o rutas internas.
 - **Media queries por componente** en vez de un `responsive.css` aparte: cada bloque declara su comportamiento junto a sus estilos base, lo que evita reglas dispersas.
+
+## Fase 3 · decisiones
+
+- **Navegación en cinco secciones** (Inicio · Cartas · Elección · Pistas · Encuentro/Recuerdo). Cinco es el máximo cómodo en una barra inferior táctil. «Mi carta» y «Su carta» comparten sección con un selector, y el acuerdo vive dentro de Encuentro.
+- **Reloj del servidor:** `christmas_get_state` devuelve `server_now` y el cliente calcula su desfase (`syncServerClock`). Cuentas regresivas y estados de las pistas usan `serverNow()`; la decisión real (RLS de pistas, apertura de la celebración) siempre la toma el servidor.
+- **Comprobación silenciosa cada 60 s:** programar una pista no emite ninguna señal en tiempo real (el receptor no debe saber que existe). Al llegar su hora, la app la descubre porque cambia el estado compartible (`clues_released`); solo redibuja si la huella del estado, sin `server_now`, cambió. Al volver a la pestaña se redibuja siempre, porque en móvil el WebSocket suele cortarse en segundo plano.
+- **Árbol:** solo usa estados compartibles. Los elementos interactivos son botones HTML de 44 px superpuestos al SVG, accesibles por teclado y lector de pantalla, con una lista textual equivalente. La información no depende del color: cada adorno lleva la inicial de su dueño.
+- **Revelación final única:** la ceremonia del árbol se muestra la primera vez que cada dispositivo ve el intercambio completado, tanto si lo confirma uno mismo como si llega en vivo. Se recuerda en `localStorage` por intercambio, participante y fecha de cierre.
+- **Migración 07:** tras completar, ambos leen las elecciones; la columna `reopen_reason` deja de ser legible por la API (permisos por columna). Las RPC `SECURITY DEFINER` no se ven afectadas. Consultas sobre `christmas_selections` con columnas explícitas, nunca `select('*')`.
+- **Personajes:** las fotos personales no están en el repositorio público. Se piden con URL firmada a `{exchange_id}/shared/characters/` y el fallo se guarda en caché para no repetir peticiones. Sin foto, se muestra la inicial.

@@ -50,3 +50,30 @@ export function formatShortDateTime(value) {
     timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
   }).format(new Date(value));
 }
+
+// ---------------------------------------------------------------------
+// Reloj del servidor. Las cuentas regresivas y los estados «programada /
+// revelada» se calculan con la hora del servidor (christmas_get_state
+// devuelve server_now), no con la del dispositivo, que puede estar mal.
+// ---------------------------------------------------------------------
+let serverOffset = 0;
+
+export function syncServerClock(serverNowIso) {
+  const server = Date.parse(serverNowIso);
+  if (!Number.isNaN(server)) serverOffset = server - Date.now();
+}
+
+/** Milisegundos actuales según el servidor. */
+export function serverNow() {
+  return Date.now() + serverOffset;
+}
+
+/** Inicio (00:00, Lima) del día de un instante, en milisegundos. */
+export function limaDayStart(value) {
+  return Date.parse(`${limaParts(value).date}T00:00:00${LIMA_OFFSET}`);
+}
+
+/** Año (Lima) de un instante, con un valor por defecto. */
+export function limaYear(value, fallback = '2026') {
+  return value ? limaParts(value).date.slice(0, 4) : fallback;
+}

@@ -19,11 +19,18 @@ import { fetchState, subscribeToPulse, acknowledgePasswordChange } from './api.j
 import { config, isTestEdition } from './config.js';
 import { h, mount, toast, setBusy } from './ui.js';
 import { isDialogOpen } from './dialog.js';
+import { syncServerClock } from './time.js';
+import { setCharacterExchange } from './characters.js';
+import { playCeremony } from './effects.js';
+import { treeArt, treeModel } from './tree.js';
 import { shell } from './views/shell.js';
 import { configurationView } from './views/configuration.js';
 import { myLetterView } from './views/my-letter.js';
 import { partnerLetterView } from './views/partner-letter.js';
 import { selectionView } from './views/selection.js';
+import { cluesView } from './views/clues.js';
+import { encounterView } from './views/encounter.js';
+import { memoriesView } from './views/memories.js';
 import { signInView } from './views/sign-in.js';
 import { accessLinkView } from './views/access-link.js';
 import { setPasswordView } from './views/set-password.js';
@@ -43,6 +50,9 @@ const ROUTES = {
   '/mi-carta': 'participant',
   '/su-carta': 'participant',
   '/eleccion': 'participant',
+  '/pistas': 'participant',
+  '/encuentro': 'participant',
+  '/recuerdo': 'participant',
 };
 
 /** Vistas de participante: reciben un contexto y devuelven (o prometen) un elemento. */
@@ -52,7 +62,13 @@ const PARTICIPANT_VIEWS = {
   '/mi-carta': myLetterView,
   '/su-carta': partnerLetterView,
   '/eleccion': selectionView,
+  '/pistas': cluesView,
+  '/encuentro': encounterView,
+  '/recuerdo': memoriesView,
 };
+
+/** Cada cuánto se comprueba en silencio si el estado cambió (pistas programadas, cambio de día). */
+const QUIET_CHECK_MS = 60_000;
 
 let session = null;
 let renderToken = 0;
@@ -64,6 +80,9 @@ let pulseTimer = null;
 /** Vista actual: si tiene un formulario a medias, la actualización en vivo espera. */
 let currentGuard = null;
 let pendingLiveUpdate = false;
+/** Huella del último estado mostrado (sin server_now) para no redibujar sin cambios. */
+let lastSignature = null;
+let quietTimer = null;
 
 function takeNotice() {
   const value = notice;
@@ -132,11 +151,17 @@ async function handleRoute(route) {
   }
 }
 
-async function renderParticipant(route, token, { initial = false, fresh = false } = {}) {
+function stateSignature(state) {
+  if (!state) return null;
+  const { server_now: _ignored, ...rest } = state;
+  return JSON.stringify(rest);
+}
+
+async function renderParticipant(route, token, { initial = false, fresh = false, preloaded = null } = {}) {
   if (initial) root.setAttribute('aria-busy', 'true');
   let state;
   try {
-    state = await fetchState({ fresh });
+    state = preloaded ?? await fetchState({ fresh });
   } catch (error) {
     if (token !== renderToken) return;
     if (error.code === 'session_expired' || error.code === 'not_authenticated') {
@@ -164,6 +189,8 @@ async function renderParticipant(route, token, { initial = false, fresh = false 
     return navigate('/privado', { replace: true });
   }
 
+  syncServerClock(state.server_now);
+  setCharacterExchange(state.exchange.id);
   ensureLiveSync(state.exchange.id);
   const guard = { dirty: false };
   const ctx = {
@@ -189,6 +216,7 @@ async function renderParticipant(route, token, { initial = false, fresh = false 
   const view = shell({ state, path: route.path, content, onSignOut: doSignOut });
   currentGuard = guard;
   pendingLiveUpdate = false;
+  lastSignature = stateSignature(state);
   if (initial) {
     mount(root, view);
   } else {
@@ -199,6 +227,31 @@ async function renderParticipant(route, token, { initial = false, fresh = false 
     root.setAttribute('aria-busy', 'false');
     window.scrollTo({ top: scroll });
   }
+  maybeCelebrate(state);
+}
+
+/**
+ * Revelación final: la primera vez que este dispositivo ve el intercambio
+ * completado (venga de la propia confirmación o de la de la pareja en
+ * vivo), el árbol se ilumina. Se recuerda por intercambio y fecha.
+ */
+function maybeCelebrate(state) {
+  const completedAt = state.exchange.completed_at;
+  if (!completedAt) return;
+  const key = `el-arte-de-desear.final-seen.${state.exchange.id}.${state.me.participant_id}`;
+  try {
+    if (localStorage.getItem(key) === completedAt) return;
+    localStorage.setItem(key, completedAt);
+  } catch {
+    return;
+  }
+  playCeremony({
+    variant: 'tree',
+    art: treeArt(treeModel(state), { celebrate: true }),
+    title: 'Nuestra pequeña Navidad',
+    message: 'Algunos regalos terminan cuando se abre el envoltorio. Otros apenas comienzan a convertirse en recuerdos.',
+    actionLabel: currentRoute().path === '/recuerdo' ? 'Ver nuestro recuerdo' : 'Continuar',
+  });
 }
 
 /**
@@ -224,14 +277,37 @@ async function afterPasswordChange() {
  * se toca la vista: se avisa una vez y se aplicará en la siguiente
  * navegación o al guardar.
  */
-function refreshQuietly() {
+function refreshQuietly(preloaded = null) {
   if (!session || ROUTES[currentRoute().path] !== 'participant') return;
   if (currentGuard?.dirty || isDialogOpen() || document.querySelector('.ceremony')) {
     if (!pendingLiveUpdate) toast('Copito trae novedades. Se mostrarán cuando termines lo que estás haciendo.');
     pendingLiveUpdate = true;
     return;
   }
-  renderParticipant(currentRoute(), ++renderToken, { initial: false });
+  renderParticipant(currentRoute(), ++renderToken, { initial: false, fresh: !preloaded, preloaded });
+}
+
+/**
+ * Comprobación silenciosa: pide el estado y solo redibuja si cambió algo
+ * compartible. Así aparecen las pistas programadas (que no emiten ninguna
+ * señal en tiempo real) y el cambio de etapa del día del encuentro.
+ */
+async function checkForChanges() {
+  if (!session || document.visibilityState !== 'visible' || !navigator.onLine) return;
+  if (ROUTES[currentRoute().path] !== 'participant' || !lastSignature) return;
+  try {
+    const state = await fetchState({ fresh: true });
+    if (!state?.authorized) return;
+    syncServerClock(state.server_now);
+    if (stateSignature(state) !== lastSignature) refreshQuietly(state);
+  } catch {
+    // Sin conexión o sesión caducada: el siguiente intento o la navegación lo resolverán.
+  }
+}
+
+function startQuietChecks() {
+  clearInterval(quietTimer);
+  quietTimer = setInterval(checkForChanges, QUIET_CHECK_MS);
 }
 
 function errorView(message, onRetry) {
@@ -330,8 +406,11 @@ async function boot() {
   }
 
   document.addEventListener('visibilitychange', () => {
+    // Al volver a la pestaña se redibuja siempre: en móvil, la conexión en
+    // tiempo real suele cortarse en segundo plano y pudo perder avisos.
     if (document.visibilityState === 'visible') refreshQuietly();
   });
+  startQuietChecks();
 
   startRouter(handleRoute);
 }

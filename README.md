@@ -14,7 +14,7 @@ Experiencia web privada para Martin y Alison: un intercambio de regalos en ocho 
 |---|---|---|
 | 1 · Arquitectura | Modelo de datos, migraciones, RLS, RPC de todas las etapas, Storage, Realtime, autenticación completa, panel con estado real | ✅ Implementada y probada |
 | 2 · Experiencia principal | Acuerdo, carta de tres deseos con fotos, sellado con ceremonia, revelación en sobres, elección secreta y reapertura, navegación móvil/escritorio, sincronización en vivo | ✅ Implementada y probada (E2E con dos participantes) |
-| 3 · Experiencia enriquecida | Pistas, árbol interactivo, personajes con imagen, cuenta regresiva, celebración, recuerdos | Pendiente |
+| 3 · Experiencia enriquecida | Árbol vivo, personajes con imagen, cuenta regresiva, pistas (borrador, revelar, programar), detalle privado, predicción, celebración bilateral, recuerdo final imprimible | ✅ Implementada y probada (E2E con dos participantes) |
 | 4 · Calidad | Pruebas en dispositivos reales, rendimiento, despliegue | Pendiente |
 
 Las reglas de negocio de **todas** las etapas ya están en la base de datos y probadas. Las fases siguientes construyen la interfaz sobre ellas.
@@ -23,6 +23,7 @@ Las reglas de negocio de **todas** las etapas ya están en la base de datos y pr
 
 👉 **Fase 1:** [`docs/GUIA_INSTALACION_FASE1.md`](docs/GUIA_INSTALACION_FASE1.md) (instalación, validación con cuentas de prueba, publicación y registro definitivo).
 👉 **Fase 2:** [`docs/GUIA_VALIDACION_FASE2.md`](docs/GUIA_VALIDACION_FASE2.md) (publicación y validación con dos dispositivos; sin cambios en la base de datos).
+👉 **Fase 3:** [`docs/GUIA_VALIDACION_FASE3.md`](docs/GUIA_VALIDACION_FASE3.md) (publicación, migración 07, fotos de los personajes y validación hasta el recuerdo final).
 
 Resumen de la Fase 1:
 
@@ -58,19 +59,19 @@ cd ~/Documents/Navidad && python3 -m http.server 8080 --bind 127.0.0.1
 ## Estructura
 ```
 index.html  .nojekyll  README.md
-css/        tokens · base · components · screens · stages · animations
-js/         app · config · supabase-client · auth · api · errors · router · ui · time · images · dialog · effects · icons · views/ · vendor/
+css/        tokens · base · components · screens · stages · phase3 · animations
+js/         app · config · supabase-client · auth · api · errors · router · ui · time · images · dialog · effects · icons · characters · tree · views/ · vendor/
 assets/     fonts/ (OFL) · icons/
 database/
-  migrations/   00 preflight · 01 esquema · 02 helpers · 03 RPC · 04 RLS · 05 Storage · 06 Realtime + edición 2026
+  migrations/   00 preflight · 01 esquema · 02 helpers · 03 RPC · 04 RLS · 05 Storage · 06 Realtime + edición 2026 · 07 privacidad del motivo de reapertura
   dist/         christmas_install.sql (todas las migraciones, atómico)
-  admin/        verify_install · register_participants · set_temporary_password · test_exchange_create/reset/remove
+  admin/        verify_install · register_participants · set_temporary_password · test_exchange_create/reset/remove/celebrate_today
   tests/        security_tests.sql (Supabase o local) · local/ (simulación de Supabase, Storage, concurrencia)
-tests/e2e/      auth_flow_test.py · lab_test.py · phase2_flow_test.py (Playwright)
-tests/local/    supabase_api_emulator.py · setup_local.sh (entorno local de ensayo)
+tests/e2e/      auth_flow_test.py · lab_test.py · phase2_flow_test.py · phase3_flow_test.py (Playwright)
+tests/local/    supabase_api_emulator.py · setup_local.sh · fixture_phase3.sql (entorno local de ensayo)
 tools/          laboratorio.html (validación contra Supabase real)
 scripts/        invite-participant.sh
-docs/           GUIA_INSTALACION_FASE1.md · GUIA_VALIDACION_FASE2.md · ARQUITECTURA.md · CUENTAS_Y_AUTENTICACION.md
+docs/           GUIA_INSTALACION_FASE1.md · GUIA_VALIDACION_FASE2.md · GUIA_VALIDACION_FASE3.md · ARQUITECTURA.md · CUENTAS_Y_AUTENTICACION.md
 ```
 
 Detalles en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
@@ -87,14 +88,15 @@ Detalles en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 | Prueba | Resultado |
 |---|---|
-| `security_tests.sql`: privacidad, reglas de negocio, intrusos, escrituras directas, contraseña temporal | 81/81 |
-| `verify_install.sql` sobre instalación limpia (y detecta permisos/RLS alterados a propósito) | 14/14 |
+| `security_tests.sql`: privacidad, reglas de negocio, intrusos, escrituras directas, contraseña temporal, motivo de reapertura privado | 82/82 |
+| `verify_install.sql` sobre instalación limpia (y detecta permisos/RLS alterados a propósito) | 15/15 |
 | Control: abrir a propósito la política de deseos hace fallar la batería | Detectado |
 | `storage_policy_tests.sql`: políticas reales con políticas ajenas hostiles | 11/11 |
 | `concurrency_test.sh`: sellados simultáneos | 20/20 |
 | E2E en Chrome (Supabase simulado): login, invitación, enlace caducado, intruso, sesión expirada, sin conexión, teclado, contraseña temporal, edición de prueba, 9 resoluciones de 320 a 1920 px | 84/84 |
-| Laboratorio contra el emulador local de la API (Postgres real + RLS + Storage) | 90/90 (+1 aviso: Realtime no emulado) |
-| **Fase 2** · E2E con dos participantes (móvil + escritorio) sobre Postgres real con RLS: acuerdo, carta, fotos, borradores locales, reordenar, sellar/deshacer, sobres, elección, reapertura, privacidad en la interfaz, foco y accesibilidad básica, 320–1440 px | 54/54 |
+| Laboratorio contra el emulador local de la API (Postgres real + RLS + Storage) | 91/91 (+1 aviso: Realtime no emulado) |
+| **Fase 2** · E2E con dos participantes (móvil + escritorio) sobre Postgres real con RLS: acuerdo, carta, fotos, borradores locales, reordenar, sellar/deshacer, sobres, elección, reapertura, privacidad en la interfaz, foco y accesibilidad básica, 320–1440 px | 62/62 |
+| **Fase 3** · E2E con dos participantes + un segundo dispositivo con reloj simulado: árbol y alternativa textual, objetivos táctiles de 44 px, cuenta regresiva, detalle privado, pistas (borrador, https, programar en pasado/futuro, volver a borrador, imagen privada, revelar), pista programada que llega sola, predicción, celebración (bloqueo, confirmar, retirar, completar), revelación final única por dispositivo, recuerdo con foto, solo lectura tras completar | 96/96 |
 | Scripts de administración: registro, contraseña temporal, edición de prueba (crear/reiniciar/eliminar), protección contra registrar cuentas de prueba como reales | OK |
 
-Pendiente: ejecutar los pasos 2–9 de la guía contra el proyecto Supabase real y en dispositivos físicos (Chrome Android, Safari iOS). Requieren tus cuentas y no se han ejecutado todavía.
+Fases 1 y 2 validadas por ti en Supabase real y en dispositivos físicos. Pendiente: validar la Fase 3 con [`docs/GUIA_VALIDACION_FASE3.md`](docs/GUIA_VALIDACION_FASE3.md) (Supabase real, iPhone Safari y laptop).

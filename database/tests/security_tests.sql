@@ -487,6 +487,9 @@ select pg_temp.check(
   'la segunda confirmación completa el intercambio');
 select pg_temp.check((select count(*) from public.christmas_selections) = 2,
   'tras completar se revelan ambas elecciones');
+select pg_temp.expect_error(
+  $$select reopen_reason from public.christmas_selections$$,
+  'permission denied', 'el motivo de una reapertura sigue siendo privado tras completar (migración 07)');
 select pg_temp.check((select count(*) from public.christmas_predictions) = 1,
   'tras completar se revelan las predicciones');
 select pg_temp.check((select count(*) from public.christmas_secret_details) = 1,

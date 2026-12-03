@@ -1,0 +1,222 @@
+/* =====================================================================
+   FASE 3 · Árbol vivo, pistas, detalle, encuentro y recuerdo
+   (mobile-first; cada estado se expresa con texto además del color)
+   ===================================================================== */
+
+/* ---- Subnavegación de las cartas ------------------------------------ */
+.subnav { display: flex; gap: 0.25rem; padding: 0.25rem; margin-bottom: var(--space-m); border: 1px solid var(--c-gold-line); border-radius: 999px; background: rgb(14 34 29 / 0.5); width: fit-content; max-width: 100%; }
+.subnav__link { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0.4rem 1rem; border-radius: 999px; color: var(--c-ivory-muted); font-size: var(--step--1); font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subnav__link:hover { color: var(--c-ivory); }
+.subnav__link.is-current { background: var(--c-gold); color: var(--c-forest); }
+
+/* ---- Retratos de los personajes ------------------------------------- */
+.avatar { position: relative; display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; overflow: hidden; border-radius: 50%; border: 1px solid var(--c-gold); background: rgb(14 34 29 / 0.6); color: var(--c-gold); font-family: var(--font-serif); font-size: 1.15rem; }
+.avatar--l { width: 4rem; height: 4rem; font-size: 1.6rem; }
+.avatar__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-m) ease; }
+.avatar.has-image .avatar__img { opacity: 1; }
+.avatar.has-image .avatar__initial { visibility: hidden; }
+.character-note__extra { margin-top: 0.25rem; }
+.character-note__extra .link-btn { color: var(--c-gold); padding: 0; }
+
+/* ---- Inicio: columnas ---------------------------------------------- */
+.home__column { display: grid; gap: var(--space-m); align-content: start; }
+.panel--tree { justify-items: stretch; align-self: start; }
+
+/* ---- Árbol vivo ------------------------------------------------------ */
+.tree-block { display: grid; gap: var(--space-s); }
+.tree-stage { position: relative; width: min(100%, 22rem); margin: 0 auto; }
+.tree-stage .tree { display: block; }
+.tree-spot {
+  position: absolute; width: 44px; height: 44px; padding: 0; transform: translate(-50%, -50%);
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tree-spot:hover { background: rgb(217 186 125 / 0.08); }
+.tree-spot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tree-spot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c-gold); }
+.tree-message { min-height: 4.5rem; }
+.tree-message__hint { font-size: var(--step--1); color: var(--c-ivory-muted); text-align: center; }
+.tree-legend { font-size: var(--step--1); color: var(--c-ivory-muted); }
+.tree-legend > summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--c-gold); }
+.tree-legend__list { display: grid; gap: 0.3rem; margin: var(--space-2xs) 0 0; padding: 0; list-style: none; }
+.tree-legend__list li { display: flex; gap: 0.5rem; }
+.tree-legend__list li::before { content: "○"; color: var(--c-ivory-muted); }
+.tree-legend__list li[data-done="true"]::before { content: "✦"; color: var(--c-gold); }
+.tree-legend__list strong { color: var(--c-ivory); font-weight: 600; }
+
+/* Dibujo */
+.tree--live .tree__star { fill: none; stroke: currentColor; stroke-width: 1; stroke-opacity: 0.55; animation: none; }
+.tree--live.tree--star-ready .tree__star { fill: rgb(217 186 125 / 0.35); stroke-opacity: 1; animation: star-glow 3s ease-in-out infinite; }
+.tree--live.tree--star-lit .tree__star { fill: currentColor; stroke-opacity: 1; animation: star-glow 4s ease-in-out infinite; }
+.tree--live .tree__lights circle.is-off { fill: none; stroke: currentColor; stroke-width: 0.6; stroke-opacity: 0.4; animation: none; }
+.tree__placeholder { fill: none; stroke: var(--c-ivory-muted); stroke-width: 0.8; stroke-dasharray: 2 2.5; stroke-opacity: 0.7; }
+.tree__ornament circle { stroke: #f6dca2; stroke-width: 0.6; }
+.tree__ornament--0 circle { fill: var(--c-burgundy); }
+.tree__ornament--1 circle { fill: var(--c-gold-strong); }
+.tree__ornament-cap { fill: var(--c-gold); }
+.tree__initial { font-family: var(--font-serif); font-size: 9px; font-weight: 700; text-anchor: middle; fill: var(--c-ivory); }
+.tree__initial--gift { font-size: 7px; }
+.tree__gift-box { stroke: #f6dca2; stroke-width: 0.6; }
+.tree__gift--0 .tree__gift-box { fill: var(--c-burgundy); }
+.tree__gift--1 .tree__gift-box { fill: #2f5b45; }
+.tree__gift-ribbon, .tree__gift-bow { fill: none; stroke: var(--c-gold); stroke-width: 2; stroke-linecap: round; }
+.tree__gift-bow { stroke-width: 1.4; }
+.tree__clue { fill: #f6dca2; animation: twinkle 2.6s ease-in-out infinite; }
+
+/* Iluminación final: las luces y adornos aparecen en secuencia */
+@keyframes light-on { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+@keyframes star-on { 0% { opacity: 0; transform: scale(0.4) rotate(-30deg); } 70% { opacity: 1; transform: scale(1.25); } 100% { opacity: 1; transform: none; } }
+.tree.tree--celebrate .tree__lights circle,
+.tree.tree--celebrate .tree__ornament,
+.tree.tree--celebrate .tree__gift,
+.tree.tree--celebrate .tree__clue { transform-box: fill-box; transform-origin: center; animation: light-on 500ms var(--ease-out) both; }
+.tree.tree--celebrate .tree__lights circle:nth-child(1) { animation-delay: 200ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(2) { animation-delay: 300ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(3) { animation-delay: 400ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(4) { animation-delay: 500ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(5) { animation-delay: 600ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(6) { animation-delay: 700ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(7) { animation-delay: 800ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(8) { animation-delay: 900ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(9) { animation-delay: 1000ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(10) { animation-delay: 1100ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(11) { animation-delay: 1200ms; }
+.tree.tree--celebrate .tree__lights circle:nth-child(12) { animation-delay: 1300ms; }
+.tree.tree--celebrate .tree__ornament, .tree.tree--celebrate .tree__clue { animation-delay: 1500ms; }
+.tree.tree--celebrate .tree__gift { animation-delay: 1750ms; }
+.tree.tree--celebrate.tree--star-lit .tree__star { transform-box: fill-box; transform-origin: center; animation: star-on 900ms var(--ease-out) 2000ms both, star-glow 4s ease-in-out 2900ms infinite; }
+.ceremony__art--tree { width: min(14rem, 60vw); aspect-ratio: 240 / 270; margin-bottom: 0; }
+.ceremony__art--tree .tree { width: 100%; height: 100%; }
+
+/* ---- Cuenta regresiva ----------------------------------------------- */
+.countdown__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2xs); }
+.countdown__cell { display: grid; justify-items: center; gap: 0.1rem; padding: var(--space-xs) 0.25rem; border: 1px solid var(--c-gold-line); border-radius: var(--radius-s); background: rgb(14 34 29 / 0.45); }
+.countdown__value { font-family: var(--font-serif); font-size: var(--step-3); line-height: 1; color: var(--c-gold); font-variant-numeric: tabular-nums; }
+.countdown__label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-ivory-muted); }
+.countdown__arrived { font-family: var(--font-serif); font-size: var(--step-2); font-style: italic; color: var(--c-gold); }
+.paper .countdown__cell { background: rgb(33 28 27 / 0.04); border-color: rgb(138 106 47 / 0.35); }
+.paper .countdown__value { color: var(--c-burgundy); }
+.paper .countdown__label { color: var(--c-ink-muted); }
+.paper .countdown__arrived { color: var(--c-burgundy); }
+
+/* ---- Pistas ---------------------------------------------------------- */
+.clues-section { display: grid; gap: var(--space-s); }
+.clues-intro, .clues-empty { color: var(--c-ivory-muted); max-width: 44rem; }
+.clues-empty { font-family: var(--font-serif); font-style: italic; }
+.clue-cards, .clue-slots { display: grid; gap: var(--space-m); margin: 0; padding: 0; list-style: none; }
+@media (min-width: 60rem) { .clue-cards, .clue-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
+.clue-card { display: grid; gap: var(--space-s); padding: var(--space-m); }
+.clue-card__head { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem var(--space-xs); align-items: center; }
+.clue-card__icon { grid-row: span 2; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: rgb(112 44 57 / 0.1); color: var(--c-burgundy); }
+.clue-card__title { font-size: var(--step-1); color: var(--c-burgundy); }
+.clue-card__meta { font-size: var(--step--1); color: var(--c-ink-muted); }
+.clue-card__reveal { justify-self: start; gap: 0.5rem; }
+.clue-card__content:focus { outline: none; }
+.clue-card.is-revealing .clue-card__content { animation: card-rise 600ms var(--ease-out) both; }
+.clue__content { display: grid; gap: var(--space-xs); color: var(--c-ink); }
+.clue__song { font-family: var(--font-serif); font-size: var(--step-1); overflow-wrap: anywhere; }
+.clue__song-title { font-weight: 600; color: var(--c-burgundy); }
+.clue__song-artist { font-style: italic; }
+.clue__link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: var(--touch); color: var(--c-burgundy); font-weight: 600; }
+.clue__riddle { padding-left: var(--space-s); border-left: 2px solid var(--c-gold); font-family: var(--font-serif); font-size: var(--step-1); font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
+.clue__comment { font-size: var(--step--1); color: var(--c-ink-muted); overflow-wrap: anywhere; }
+.clue__image { max-width: 24rem; }
+
+.clue-slot { display: grid; gap: var(--space-xs); align-content: start; padding: var(--space-m); border-radius: var(--radius-m); background: var(--c-paper); color: var(--c-ink); box-shadow: var(--shadow-paper); }
+.clue-slot.is-empty { background: transparent; color: var(--c-ivory-muted); border: 1px dashed var(--c-gold-line); box-shadow: none; }
+.clue-slot.is-empty .clue-slot__title { color: var(--c-ivory); }
+.clue-slot.is-empty .icon-btn { color: var(--c-gold); }
+.clue-slot.is-empty .icon-btn:hover { border-color: var(--c-gold-line); background: rgb(217 186 125 / 0.08); }
+.clue-slot__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); }
+.clue-slot__icon { display: grid; color: var(--c-gold-strong); }
+.clue-slot.is-empty .clue-slot__icon { color: var(--c-gold); }
+.clue-slot__title { flex: 1; font-size: var(--step-1); color: var(--c-burgundy); }
+.clue-slot__title:focus { outline: none; }
+.clue-slot__empty { font-family: var(--font-serif); font-style: italic; }
+.clue-slot__meta { font-size: var(--step--1); font-weight: 600; color: var(--c-gold-strong); }
+.clue-slot.is-released .clue-slot__meta { color: var(--c-success); }
+.clue-slot__actions { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: 1px solid rgb(33 28 27 / 0.12); }
+.clue-slot.is-empty .clue-slot__actions { border-top-color: var(--c-gold-line); }
+.clue-editor { display: grid; gap: var(--space-m); padding: var(--space-m); }
+.clue-editor__title { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--step-2); color: var(--c-burgundy); }
+.clue-editor__title:focus { outline: none; }
+@media (min-width: 60rem) { .clue-slots > .clue-editor { grid-column: 1 / -1; } }
+.badge--muted { border: 1px solid var(--c-gold-line); color: var(--c-ivory-muted); }
+.badge--scheduled { background: rgb(112 44 57 / 0.12); color: var(--c-burgundy); }
+
+/* ---- Casillas de verificación --------------------------------------- */
+.check { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--touch); }
+.check__input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--c-burgundy); cursor: pointer; }
+.check__label { font-weight: 600; cursor: pointer; }
+
+/* ---- Etapa VII · El detalle que no pediste --------------------------- */
+.detail { display: grid; gap: var(--space-s); padding: var(--space-m); }
+.detail__kicker, .prediction__kicker, .meeting__kicker { font-size: var(--step--1); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--c-gold-strong); }
+.detail__title, .prediction__title, .celebrate__title { font-size: var(--step-2); color: var(--c-burgundy); }
+.detail__quote { font-family: var(--font-serif); font-size: var(--step-1); font-style: italic; color: var(--c-burgundy); }
+.detail__status, .prediction__status, .memory__status { font-size: var(--step--1); color: var(--c-ink-muted); }
+
+/* ---- Etapa VIII · Encuentro ----------------------------------------- */
+.meeting { display: grid; gap: var(--space-s); justify-items: start; padding: var(--space-m); }
+.meeting > .countdown { justify-self: stretch; }
+.meeting__title { font-size: var(--step-3); color: var(--c-burgundy); }
+.meeting__title::first-letter, .panel__title--date::first-letter { text-transform: uppercase; }
+.meeting__hint { font-size: var(--step--1); color: var(--c-ink-muted); }
+.meeting__details { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem var(--space-s); margin: 0; font-size: var(--step--1); }
+.meeting__details dt { font-weight: 600; color: var(--c-ink-muted); }
+.meeting__details dd { margin: 0; }
+.meeting__description { font-family: var(--font-serif); font-style: italic; white-space: pre-line; }
+.celebrate { display: grid; gap: var(--space-s); padding: var(--space-m); }
+.celebrate__locked { font-weight: 600; color: var(--c-burgundy); }
+.prediction { display: grid; gap: var(--space-s); padding: var(--space-m); }
+.choices--list { grid-template-columns: 1fr !important; gap: var(--space-2xs); }
+.choice--compact .choice__card { grid-template-columns: auto 1fr; align-items: center; padding: var(--space-xs) var(--space-s); box-shadow: none; border-color: rgb(33 28 27 / 0.18); background: rgb(255 255 255 / 0.4); }
+.choice--compact .choice__mark { margin-top: 0; }
+.choice__text { font-weight: 600; overflow-wrap: anywhere; }
+.choice__numeral { font-family: var(--font-serif); color: var(--c-gold-strong); }
+.choice__input:disabled + .choice__card { cursor: default; opacity: 0.75; }
+.final-banner { display: grid; gap: var(--space-xs); justify-items: start; padding: var(--space-m); }
+.final-banner__title { font-size: var(--step-2); color: var(--c-burgundy); }
+
+/* ---- Recuerdo final -------------------------------------------------- */
+.memories { gap: var(--space-l); }
+.memories__hero { display: grid; gap: var(--space-m); justify-items: center; text-align: center; }
+.memories__tree { width: min(14rem, 60vw); }
+.memories__heading { display: grid; gap: var(--space-2xs); justify-items: center; }
+.memories__title { font-size: var(--step-4); color: var(--c-ivory); }
+.memories__date { font-family: var(--font-serif); font-size: var(--step-1); font-style: italic; color: var(--c-ivory-muted); }
+.memories__edition { font-family: var(--font-script); font-size: var(--step-2); color: var(--c-gold); }
+@media (min-width: 48rem) {
+  .memories__hero { grid-template-columns: auto 1fr; justify-items: start; text-align: left; align-items: center; }
+  .memories__heading { justify-items: start; }
+}
+.memories__section { display: grid; gap: var(--space-s); }
+.memories__pair { display: grid; gap: var(--space-m); align-items: start; }
+@media (min-width: 52rem) { .memories__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.memory-choice { display: grid; gap: var(--space-s); padding: var(--space-m); }
+.memory-choice__kicker { font-size: var(--step--1); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-gold-strong); }
+.memory-choice__guess { display: grid; gap: var(--space-2xs); padding-top: var(--space-xs); border-top: 1px solid rgb(33 28 27 / 0.12); }
+.memory-choice__guess-text { font-weight: 600; color: var(--c-ink); }
+.memory-choice__note, .memory-words__text { margin: 0; padding-left: var(--space-s); border-left: 2px solid var(--c-gold); font-family: var(--font-serif); font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
+.memory-letter, .memory-clues { display: grid; gap: var(--space-s); }
+.memory-letter__title, .memory-clues__title { font-family: var(--font-serif); font-size: var(--step-2); color: var(--c-gold); }
+.memory-letter__list { display: grid; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
+.memory-letter__list > li { display: grid; gap: var(--space-2xs); padding: var(--space-m); border-radius: var(--radius-m); background: var(--c-paper); box-shadow: var(--shadow-paper); }
+.memory-letter__list > li.is-chosen { outline: 2px solid var(--c-gold); outline-offset: 3px; }
+.memory-letter__list .badge { justify-self: start; }
+.memory-clues .clue-cards { grid-template-columns: 1fr; }
+.memory__empty { font-family: var(--font-serif); font-style: italic; color: var(--c-ivory-muted); }
+.paper .memory__empty { color: var(--c-ink-muted); }
+.memory-form, .memory-words { display: grid; gap: var(--space-s); padding: var(--space-m); }
+.memory-form__title, .memory-words__title { font-size: var(--step-1); color: var(--c-burgundy); }
+.memory-words__photo { max-width: 28rem; }
+.memories__closing { margin: var(--space-m) auto 0; max-width: 40rem; text-align: center; font-family: var(--font-serif); font-size: var(--step-2); font-style: italic; color: var(--c-gold); }
+
+/* ---- Impresión del recuerdo ----------------------------------------- */
+@media print {
+  .tabs, .shell__top, .subnav, .no-print, .memory-form .form__actions, .photo-field__actions, .toasts, .snow, .edition-badge, .character-note { display: none !important; }
+  body { background: #fff !important; color: #000; }
+  .shell { padding: 0; }
+  .memories__title, .memories__closing, .memory-letter__title, .memory-clues__title, .section-title { color: #000 !important; }
+  .paper, .memory-letter__list > li { box-shadow: none !important; break-inside: avoid; }
+}

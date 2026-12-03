@@ -87,6 +87,9 @@ async function rpcOk(client, fn, args, label) {
   return data;
 }
 
+// Columnas legibles de las elecciones (reopen_reason es privado: migración 07).
+const SELECTION_COLUMNS = 'chooser_participant_id,exchange_id,wish_id,status,confirmed_at,reopened_at,reopen_count';
+
 async function countRows(client, table, filter = (q) => q, columns = '*') {
   const { data, error } = await filter(client.from(table).select(columns));
   if (error) return { count: null, error };
@@ -299,7 +302,7 @@ async function run(values) {
       'cannot_choose_own_wish', 'Nadie puede elegir un deseo propio');
     await rpcOk(B, 'christmas_confirm_selection', { p_exchange_id: ex, p_wish_id: aWishes[0].id }, 'B confirma su elección');
     {
-      const r = await countRows(A, 'christmas_selections', (q) => q.eq('exchange_id', ex));
+      const r = await countRows(A, 'christmas_selections', (q) => q.eq('exchange_id', ex), SELECTION_COLUMNS);
       check(r.count === 0, 'A NO puede consultar la elección de B', `${r.count} filas visibles`);
       sA = await getState(A);
       check(sA.progress.alison.selection_status === 'confirmed', 'A solo sabe que B ya eligió');
@@ -359,12 +362,14 @@ async function run(values) {
       check(sA.stage === 'celebration', 'Con ambas elecciones y el día abierto, la etapa es la celebración', sA.stage);
       const first = await rpcOk(A, 'christmas_confirm_celebration', { p_exchange_id: ex }, 'A confirma la celebración');
       check(first.completed === false, 'Una sola confirmación no completa el intercambio');
-      const r0 = await countRows(A, 'christmas_selections', (q) => q.eq('exchange_id', ex));
+      const r0 = await countRows(A, 'christmas_selections', (q) => q.eq('exchange_id', ex), SELECTION_COLUMNS);
       check(r0.count === 1, 'Hasta la doble confirmación A solo ve su propia elección', `${r0.count} filas`);
       const second = await rpcOk(B, 'christmas_confirm_celebration', { p_exchange_id: ex }, 'B confirma la celebración');
       check(second.completed === true, 'La segunda confirmación completa el intercambio');
-      const r1 = await countRows(A, 'christmas_selections', (q) => q.eq('exchange_id', ex));
+      const r1 = await countRows(A, 'christmas_selections', (q) => q.eq('exchange_id', ex), SELECTION_COLUMNS);
       check(r1.count === 2, 'Se revelan ambas elecciones', `${r1.count} filas`);
+      const reason = await A.from('christmas_selections').select('reopen_reason').eq('exchange_id', ex);
+      check(Boolean(reason.error), 'El motivo de una reapertura sigue siendo privado (migración 07)', reason.error?.message ?? 'legible');
       const r2 = await countRows(A, 'christmas_predictions', (q) => q.eq('exchange_id', ex));
       check(r2.count === 1, 'Se revelan las predicciones');
       const r3 = await countRows(A, 'christmas_secret_details', (q) => q.eq('exchange_id', ex));

@@ -216,3 +216,14 @@ export function fill(el, ...nodes) {
   el.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
   return el;
 }
+
+/** Acepta «tienda.com/x» y lo convierte en https://; rechaza otros protocolos. */
+export function normalizeUrl(value) {
+  const v = String(value ?? '').trim();
+  if (!v) return { value: '' };
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) {
+    return /^[^\s/]+\.[^\s/]+/.test(v) ? { value: `https://${v}` } : { error: 'Ese enlace no parece válido.' };
+  }
+  if (!/^https:\/\/[^\s<>"]+$/i.test(v)) return { error: 'El enlace debe empezar por https:// (conexión segura).' };
+  return { value: v };
+}
