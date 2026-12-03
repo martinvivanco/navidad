@@ -1,0 +1,27 @@
+.lab { max-width: 60rem; margin: 0 auto; display: grid; gap: var(--space-l); }
+.lab h1 { font-size: var(--step-3); color: var(--c-ivory); }
+.lab h2 { font-size: var(--step-2); color: var(--c-gold); margin-bottom: var(--space-s); }
+.lab__kicker { font-size: var(--step--1); letter-spacing: 0.16em; text-transform: uppercase; color: var(--c-gold); }
+.lab__header { display: grid; gap: var(--space-xs); }
+.lab__lead { color: var(--c-ivory-muted); max-width: 46rem; }
+.lab__warning { padding: var(--space-s); border: 1px solid var(--c-gold-line); border-radius: var(--radius-m); font-size: var(--step--1); }
+.lab__warning code { color: var(--c-gold); }
+
+.lab__form { padding: var(--space-m); display: grid; gap: var(--space-m); }
+.lab__form fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: var(--space-2xs); }
+.lab__form legend { margin-bottom: var(--space-2xs); font-family: var(--font-serif); font-size: var(--step-1); color: var(--c-burgundy); }
+.lab__form label { display: grid; gap: 0.3rem; font-size: var(--step--1); font-weight: 600; color: var(--c-ink); }
+@media (min-width: 48rem) { .lab__form fieldset { grid-template-columns: 1fr 1fr; } .lab__form legend { grid-column: 1 / -1; } }
+
+.lab__summary { margin-bottom: var(--space-s); font-weight: 600; }
+.lab__summary[data-state="ok"] { color: #9fd3b4; }
+.lab__summary[data-state="fail"] { color: #f0a3ae; }
+.lab__log { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); }
+.lab__log li { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0.4rem; padding: 0.45rem 0.6rem; border-radius: var(--radius-s); background: rgb(14 34 29 / 0.5); }
+.lab__log li::before { font-weight: 700; text-align: center; }
+.lab__log li[data-result="pass"]::before { content: "✓"; color: #9fd3b4; }
+.lab__log li[data-result="fail"]::before { content: "✕"; color: #f0a3ae; }
+.lab__log li[data-result="warn"]::before { content: "!"; color: var(--c-gold); }
+.lab__log li[data-result="section"] { background: none; padding-top: var(--space-s); font-family: var(--font-serif); font-size: var(--step-1); color: var(--c-gold); }
+.lab__log li[data-result="section"]::before { content: "§"; }
+.lab__log small { display: block; color: var(--c-ivory-muted); word-break: break-word; }

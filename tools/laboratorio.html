@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://xfpydxgevlmiqpzljgiu.supabase.co wss://xfpydxgevlmiqpzljgiu.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Laboratorio de validación · El arte de desear</title>
+  <link rel="icon" href="../assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="laboratorio.css">
+  <script type="module" src="laboratorio.js"></script>
+</head>
+<body>
+  <main class="app lab" id="app">
+    <header class="lab__header">
+      <p class="lab__kicker">Herramienta interna · Fase 1</p>
+      <h1>Laboratorio de validación</h1>
+      <p class="lab__lead">
+        Ejecuta, contra el proyecto Supabase real, el ciclo completo del intercambio con tres sesiones simultáneas:
+        dos participantes de prueba y una cuenta intrusa. Comprueba autenticación, permisos de la API, RLS,
+        Storage privado, Realtime y reglas de negocio.
+      </p>
+      <p class="lab__warning">
+        Solo opera sobre la edición <strong>prueba-2026</strong>. Nunca toca la edición real. Las contraseñas
+        se usan en memoria y no se guardan. Para repetirlo, ejecuta antes
+        <code>database/admin/test_exchange_reset.sql</code>.
+      </p>
+    </header>
+
+    <form class="paper lab__form" id="lab-form" autocomplete="off" novalidate>
+      <fieldset>
+        <legend>Participante de prueba · rol Martin</legend>
+        <label>Correo <input class="field__input" name="a_email" type="email" required autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+        <label>Contraseña <input class="field__input" name="a_password" type="password" required autocomplete="new-password"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Participante de prueba · rol Alison</legend>
+        <label>Correo <input class="field__input" name="b_email" type="email" required autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+        <label>Contraseña <input class="field__input" name="b_password" type="password" required autocomplete="new-password"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Cuenta intrusa (existe en Auth, no es participante)</legend>
+        <label>Correo <input class="field__input" name="x_email" type="email" required autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+        <label>Contraseña <input class="field__input" name="x_password" type="password" required autocomplete="new-password"></label>
+      </fieldset>
+      <button class="btn btn--primary btn--block" type="submit" id="lab-run">Ejecutar validación</button>
+    </form>
+
+    <section class="lab__results" aria-labelledby="results-title">
+      <h2 id="results-title">Resultados</h2>
+      <p id="lab-summary" class="lab__summary" role="status" aria-live="polite">Aún no se ha ejecutado.</p>
+      <ol id="lab-log" class="lab__log"></ol>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,297 @@
+/* =====================================================================
+   COMPONENTES
+   ===================================================================== */
+
+/* ---- Papel (tarjetas marfil) --------------------------------------- */
+.paper {
+  position: relative;
+  color: var(--c-ink);
+  background:
+    radial-gradient(130% 90% at 0% 0%, rgb(255 255 255 / 0.55), transparent 55%),
+    radial-gradient(120% 80% at 100% 100%, var(--c-paper-shade), transparent 60%),
+    var(--c-paper);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-paper);
+  color-scheme: light;
+}
+.paper::before {
+  /* doble filete dorado interior */
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgb(138 106 47 / 0.35);
+  border-radius: calc(var(--radius-m) - 5px);
+  pointer-events: none;
+}
+.paper :focus-visible { box-shadow: var(--focus-ring-light); }
+
+/* ---- Sello de cera ------------------------------------------------- */
+.seal {
+  --size: 64px;
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, #9a4453 0%, var(--c-burgundy) 45%, var(--c-burgundy-deep) 100%);
+  box-shadow:
+    0 0 0 3px rgb(112 44 57 / 0.35),
+    inset 0 -3px 6px rgb(0 0 0 / 0.35),
+    inset 0 2px 3px rgb(255 255 255 / 0.18),
+    0 8px 16px -6px rgb(0 0 0 / 0.5);
+  color: var(--c-gold);
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.seal::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--size) - 14px);
+  height: calc(var(--size) - 14px);
+  border-radius: 50%;
+  border: 1px dashed rgb(217 186 125 / 0.5);
+}
+.seal { position: relative; }
+
+/* ---- Botones ------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0.7rem 1.35rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: var(--step-0);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease,
+              border-color var(--dur-fast) ease, transform var(--dur-fast) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+
+.btn--primary { background: var(--c-burgundy); color: var(--c-ivory); }
+.btn--primary:hover:not(:disabled) { background: var(--c-burgundy-deep); }
+
+.btn--gold { background: var(--c-gold); color: var(--c-forest); }
+.btn--gold:hover:not(:disabled) { background: #e6cb93; }
+
+.btn--ghost { background: transparent; color: var(--c-ivory); border-color: var(--c-gold-line); }
+.btn--ghost:hover:not(:disabled) { border-color: var(--c-gold); background: var(--c-ivory-faint); }
+
+.paper .btn--ghost { color: var(--c-ink); border-color: rgb(33 28 27 / 0.25); }
+.paper .btn--ghost:hover:not(:disabled) { border-color: var(--c-ink); background: rgb(33 28 27 / 0.05); }
+
+.btn--block { width: 100%; }
+
+.btn__spinner {
+  width: 1em; height: 1em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+
+/* Botón con aspecto de enlace (acciones secundarias) */
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--step--1);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.paper .link-btn { color: var(--c-burgundy); }
+
+/* ---- Formularios --------------------------------------------------- */
+.form { display: grid; gap: var(--space-m); }
+
+.field { display: grid; gap: 0.4rem; }
+.field__label {
+  font-size: var(--step--1);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--c-ink);
+}
+.field__hint { font-size: var(--step--1); color: var(--c-ink-muted); }
+.field__control { position: relative; display: flex; }
+.field__input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgb(33 28 27 / 0.3);
+  border-radius: var(--radius-s);
+  background: rgb(255 255 255 / 0.72);
+  color: var(--c-ink);
+  font-size: max(16px, var(--step-0)); /* evita el zoom automático en iOS */
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.field__input:hover { border-color: rgb(33 28 27 / 0.5); }
+.field__input:focus-visible { border-color: var(--c-burgundy); background: #fff; box-shadow: var(--focus-ring-light); }
+.field__input[aria-invalid="true"] { border-color: var(--c-danger); }
+.field__input--with-toggle { padding-right: 5.6rem; }
+.field__toggle {
+  position: absolute;
+  top: 2px; right: 2px; bottom: 2px;
+  min-width: var(--touch);
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 0 calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0;
+  background: transparent;
+  color: var(--c-burgundy);
+  font-size: var(--step--1);
+  font-weight: 600;
+  cursor: pointer;
+}
+.field__error {
+  display: flex;
+  gap: 0.4rem;
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--c-danger);
+}
+.field__error::before { content: "✕"; font-weight: 700; }
+.field__error:empty { display: none; }
+
+.form__alert {
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--c-danger);
+  border-radius: var(--radius-s);
+  background: rgb(142 42 54 / 0.08);
+  color: var(--c-ink);
+  font-size: var(--step--1);
+}
+.form__alert--info { border-left-color: var(--c-gold-strong); background: rgb(138 106 47 / 0.1); }
+.form__alert--success { border-left-color: var(--c-success); background: rgb(47 91 69 / 0.1); }
+.form__alert:empty { display: none; }
+
+.checklist { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--c-ink-muted); }
+.checklist li { display: flex; gap: 0.5rem; align-items: baseline; }
+.checklist li::before { content: "○"; width: 1em; color: var(--c-ink-muted); }
+.checklist li[data-ok="true"] { color: var(--c-success); }
+.checklist li[data-ok="true"]::before { content: "✓"; color: var(--c-success); font-weight: 700; }
+
+/* ---- Avisos -------------------------------------------------------- */
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: calc(0.65rem + var(--safe-top)) calc(var(--space-s) + var(--safe-right)) 0.65rem calc(var(--space-s) + var(--safe-left));
+  background: var(--c-burgundy);
+  color: var(--c-ivory);
+  font-size: var(--step--1);
+  text-align: center;
+}
+
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space-m) + var(--safe-bottom));
+  z-index: 60;
+  width: min(30rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+  display: grid;
+  gap: var(--space-2xs);
+  pointer-events: none;
+}
+.toast {
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--c-gold-line);
+  border-radius: var(--radius-m);
+  background: rgb(14 34 29 / 0.96);
+  color: var(--c-ivory);
+  font-size: var(--step--1);
+  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.7);
+  pointer-events: auto;
+}
+.toast--error { border-color: rgb(217 120 135 / 0.6); }
+
+/* ---- Notas de personajes ------------------------------------------- */
+.character-note {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-xs);
+  align-items: start;
+  padding: var(--space-s);
+  border: 1px solid var(--c-gold-line);
+  border-radius: var(--radius-m);
+  background: rgb(14 34 29 / 0.45);
+}
+.character-note__badge {
+  display: grid;
+  place-items: center;
+  width: 2.5rem; height: 2.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--c-gold);
+  color: var(--c-gold);
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+}
+.character-note__name { font-size: var(--step--1); font-weight: 600; color: var(--c-gold); letter-spacing: 0.04em; text-transform: uppercase; }
+.character-note__text { font-family: var(--font-serif); font-size: var(--step-1); font-style: italic; color: var(--c-ivory); }
+
+/* ---- Ornamentos ---------------------------------------------------- */
+.flourish {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--c-gold);
+}
+.flourish::before, .flourish::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-gold-line));
+}
+.flourish::after { background: linear-gradient(90deg, var(--c-gold-line), transparent); }
+
+.edition {
+  font-family: var(--font-script);
+  font-size: var(--step-2);
+  line-height: 1;
+  color: var(--c-gold);
+}
+
+/* ---- Árbol --------------------------------------------------------- */
+.tree { width: 100%; height: auto; color: var(--c-gold); overflow: visible; }
+.tree__outline, .tree__trunk, .tree__ground {
+  fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round;
+}
+.tree__outline { fill: rgb(32 60 50 / 0.55); }
+.tree__ground { stroke-opacity: 0.4; }
+.tree__garland { fill: none; stroke: currentColor; stroke-width: 0.8; stroke-dasharray: 2 4; stroke-opacity: 0.7; }
+.tree__star { fill: currentColor; }
+.tree__lights circle { fill: #f6dca2; }
+
+/* ---- Distintivo de edición de prueba ------------------------------- */
+.edition-badge {
+  position: fixed;
+  top: calc(0.5rem + var(--safe-top));
+  right: calc(0.5rem + var(--safe-right));
+  z-index: 70;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--c-gold);
+  color: var(--c-forest);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}

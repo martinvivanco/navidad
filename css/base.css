@@ -1,0 +1,117 @@
+/* =====================================================================
+   BASE
+   ===================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--c-forest-deep);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  font-family: var(--font-sans);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  color: var(--c-ivory);
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgb(217 186 125 / 0.14), transparent 60%),
+    radial-gradient(90% 60% at 100% 100%, rgb(112 44 57 / 0.28), transparent 65%),
+    linear-gradient(180deg, var(--c-forest) 0%, var(--c-forest-deep) 100%);
+  background-attachment: fixed;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: 0.005em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+p { margin: 0; text-wrap: pretty; }
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+img, svg { display: block; max-width: 100%; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus { outline: none; }
+:focus-visible { box-shadow: var(--focus-ring); border-radius: var(--radius-s); }
+/* Los encabezados reciben el foco por programa al cambiar de vista (para
+   lectores de pantalla); no necesitan un anillo visible. */
+h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { box-shadow: none; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: calc(var(--space-2xs) + var(--safe-top));
+  left: calc(var(--space-2xs) + var(--safe-left));
+  z-index: 100;
+  min-height: var(--touch);
+  padding: 0 var(--space-s);
+  border: 1px solid var(--c-gold);
+  border-radius: var(--radius-s);
+  background: var(--c-forest);
+  color: var(--c-ivory);
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible { transform: none; }
+
+.app {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding:
+    calc(var(--space-m) + var(--safe-top))
+    calc(var(--space-s) + var(--safe-right))
+    calc(var(--space-l) + var(--safe-bottom))
+    calc(var(--space-s) + var(--safe-left));
+}
+.app:focus { outline: none; }
+
+/* Pantalla de arranque (antes de que cargue JS) */
+.boot {
+  min-height: 70svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-s);
+}
+.boot__title {
+  font-family: var(--font-serif);
+  font-size: var(--step-3);
+  color: var(--c-gold);
+}
+.boot__line {
+  width: 7rem; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-gold), transparent);
+}
+.noscript {
+  max-width: 30rem; margin: var(--space-l) auto;
+  text-align: center; color: var(--c-ivory-muted);
+}
+
+@media (min-width: 48rem) {
+  .app { padding-inline: calc(var(--space-l) + var(--safe-left)) calc(var(--space-l) + var(--safe-right)); }
+}

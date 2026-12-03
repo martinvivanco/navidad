@@ -1,0 +1,114 @@
+# Arquitectura
+
+## Principios
+
+1. **El frontend no es un mecanismo de seguridad.** El repositorio es público: toda regla crítica vive en PostgreSQL.
+2. **Escrituras solo por RPC.** Ninguna tabla concede `INSERT/UPDATE/DELETE` a `anon` ni a `authenticated`. Cada transición es una función transaccional que valida identidad, etapa y datos.
+3. **Lecturas con RLS.** Las tablas son legibles solo a través de políticas que dependen de `auth.uid()` y del estado del intercambio.
+4. **Identidad desde el token.** Ninguna función acepta un `user_id` del cliente.
+5. **Proyecto compartido.** Todo usa el prefijo `christmas_` o el esquema `christmas_private`, nada se elimina, y Storage se protege también frente a políticas amplias de otras apps.
+
+## Modelo de datos
+
+```mermaid
+erDiagram
+  auth_users ||--o{ christmas_participants : "user_id (autorización)"
+  christmas_exchanges ||--|{ christmas_participants : "2 por edición"
+  christmas_exchanges ||--|| christmas_exchange_pulse : "Realtime"
+  christmas_participants ||--o| christmas_configuration_confirmations : "confirma versión N"
+  christmas_participants ||--o| christmas_letters : "sellado"
+  christmas_participants ||--o{ christmas_wishes : "máx. 3"
+  christmas_participants ||--o| christmas_selections : "elige 1"
+  christmas_wishes ||--o{ christmas_selections : "deseo de la pareja"
+  christmas_participants ||--o{ christmas_clues : "máx. 1 por tipo (3)"
+  christmas_participants ||--o| christmas_predictions : ""
+  christmas_wishes ||--o{ christmas_predictions : "deseo propio"
+  christmas_participants ||--o| christmas_secret_details : "privado"
+  christmas_participants ||--o| christmas_completion_confirmations : ""
+  christmas_participants ||--o| christmas_memories : ""
+```
+
+| Tabla | Propósito | Quién lee |
+|---|---|---|
+| `christmas_exchanges` | Edición, configuración versionada e hitos (`letters_revealed_at`, `completed_at`) | Participantes |
+| `christmas_participants` | Autorización por UUID. Rol `martin`/`alison` único por edición | Participantes (sin la columna `user_id`: consultar siempre con columnas explícitas, porque `select=*` la incluye y la consulta se deniega) |
+| `christmas_configuration_confirmations` | Confirmación de una versión concreta de la configuración | Participantes |
+| `christmas_letters` | Fecha de sellado | Participantes |
+| `christmas_wishes` | Tres deseos con posición visual 1–3 | Autor siempre; la pareja solo tras el doble sellado |
+| `christmas_selections` | Elección secreta | Solo su autor hasta completar |
+| `christmas_clues` | Pistas; `release_at` nulo = borrador | Autor siempre; la pareja solo si `release_at <= now()` del servidor |
+| `christmas_predictions` | Qué deseo propio cree cada uno que recibirá | Autor; ambos tras completar |
+| `christmas_secret_details` | «El detalle que no pediste» | Solo el autor, siempre |
+| `christmas_completion_confirmations` | Confirmación bilateral de la celebración | Participantes |
+| `christmas_memories` | Reflexión y foto final | Autor; ambos tras completar |
+| `christmas_exchange_pulse` | Contador de revisión para Realtime, sin datos | Participantes |
+
+### Ajustes respecto a la propuesta inicial
+
+- **`christmas_letters` (nueva):** separa el estado de sellado de la tabla de autorización.
+- **`christmas_secret_details` (nueva):** el «detalle» necesita un lugar privado que no comparta políticas con nada visible.
+- **`christmas_exchange_pulse` (nueva):** Realtime solo publica esta tabla, sin datos privados. Ninguna tabla con secretos entra en la publicación, así que Realtime no puede filtrar información.
+- **Claves foráneas compuestas `(id, exchange_id)`:** impiden mezclar filas de ediciones distintas, y el modelo admite futuras navidades.
+- **La configuración vive en `christmas_exchanges` con `config_version`:** cada propuesta incrementa la versión y las confirmaciones solo valen para la versión vigente. Así «modificar invalida confirmaciones previas» queda garantizado por construcción.
+
+## Máquina de estados (calculada en el servidor)
+
+```
+configuration → wishes → selection → preparation → celebration → memories
+```
+
+| Etapa | Condición |
+|---|---|
+| `configuration` | Sin configuración confirmada por ambos y sin cartas selladas |
+| `wishes` | Configuración confirmada y cartas aún no reveladas |
+| `selection` | Ambas cartas selladas (`letters_revealed_at`), y faltan elecciones |
+| `preparation` | Ambas elecciones confirmadas, antes del día de la celebración (America/Lima) |
+| `celebration` | Desde las 00:00 del día acordado |
+| `memories` | Ambos confirmaron la celebración (`completed_at`) |
+
+## Concurrencia
+
+Toda RPC que cambia el estado empieza con `SELECT … FOR UPDATE` sobre la fila del intercambio. Si Martin y Alison sellan a la vez, la segunda transacción espera y ve el sellado de la primera, de modo que la revelación se activa exactamente una vez. `database/tests/local/concurrency_test.sh` lo verifica con 20 sellados simultáneos.
+
+## Storage
+
+Bucket privado `christmas-private` (5 MB, WebP/JPEG/PNG):
+
+```
+{exchange_id}/{participant_id}/wishes/{uuid}.webp
+{exchange_id}/{participant_id}/clues/{uuid}.webp
+{exchange_id}/{participant_id}/memories/{uuid}.webp
+{exchange_id}/shared/characters/{polar|sapi|copito}.webp
+```
+
+En Postgres las políticas permisivas se combinan con OR: una política amplia de otra app («authenticated lee todo») abriría también este bucket. Por eso se añaden **políticas restrictivas** (combinadas con AND) que solo actúan sobre `christmas-private`; para los demás buckets valen `true` y no cambian nada. Probado en `database/tests/local/storage_policy_tests.sql` con políticas hostiles simuladas.
+
+Una imagen ajena solo es legible si un registro visible la referencia: deseo tras la revelación, pista ya publicada o recuerdo tras completar.
+
+## Frontend
+
+```
+index.html               CSP estricta, sin scripts inline, noindex
+css/tokens.css           paleta, tipografía fluida, espaciado, movimiento
+css/base.css             reset, accesibilidad, áreas seguras
+css/components.css       papel, sello de cera, botones, campos, árbol, avisos
+css/screens.css          composición de pantallas (mobile-first, breakpoints por bloque)
+css/animations.css       animaciones; todas respetan prefers-reduced-motion
+js/config.js             URL y clave publishable (públicas por diseño)
+js/supabase-client.js    cliente único (implicit flow, storageKey propio)
+js/auth.js               login, invitación, recuperación, contraseña, logout
+js/api.js                RPC con traducción de errores, deduplicación, Realtime
+js/errors.js             errores técnicos → mensajes comprensibles
+js/router.js             enrutado por hash (compatible con /navidad/)
+js/ui.js                 creación de DOM segura (sin innerHTML), foco, formularios
+js/app.js                arranque, guardas de ruta, orquestación
+js/views/*.js            pantallas
+js/vendor/               supabase-js 2.120.0 empaquetado (sin CDN)
+assets/fonts/            Cormorant Garamond, DM Sans, Pinyon Script (OFL, autoalojadas)
+```
+
+Decisiones:
+
+- **Sin CDN:** supabase-js y las fuentes se sirven desde el propio sitio. La CSP solo permite `'self'` y el dominio de Supabase.
+- **`h()` en lugar de `innerHTML`:** todo texto de usuario entra como nodo de texto, y los enlaces solo aceptan `https:` o rutas internas.
+- **Media queries por componente** en vez de un `responsive.css` aparte: cada bloque declara su comportamiento junto a sus estilos base, lo que evita reglas dispersas.

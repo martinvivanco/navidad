@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://xfpydxgevlmiqpzljgiu.supabase.co; connect-src 'self' https://xfpydxgevlmiqpzljgiu.supabase.co wss://xfpydxgevlmiqpzljgiu.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#142E27">
+  <meta name="description" content="El arte de desear · El secreto bajo nuestro árbol · Weihnachten 2026">
+  <title>El arte de desear · Weihnachten 2026</title>
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/screens.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <button class="skip-link" type="button" data-skip-to-main>Saltar al contenido</button>
+
+  <div class="snow" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <div id="connection-banner" class="banner" role="status" hidden>
+    Sin conexión. Nuestros mensajeros esperan la señal: los cambios no se guardarán hasta que vuelva.
+  </div>
+
+  <main id="app" class="app" tabindex="-1" aria-busy="true">
+    <div class="boot" aria-hidden="true">
+      <p class="boot__title">El arte de desear</p>
+      <span class="boot__line"></span>
+    </div>
+    <noscript>
+      <p class="noscript">Esta experiencia necesita JavaScript activado para abrir sus cartas.</p>
+    </noscript>
+  </main>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <template id="tpl-tree">
+    <svg class="tree" viewBox="0 0 240 270" role="img" aria-labelledby="tree-title">
+      <title id="tree-title">Un árbol de Navidad dibujado en líneas doradas, con algunas luces encendidas</title>
+      <path class="tree__star" d="M120.0 13.0 L122.7 20.3 L130.5 20.6 L124.4 25.4 L126.5 32.9 L120.0 28.6 L113.5 32.9 L115.6 25.4 L109.5 20.6 L117.3 20.3 Z"/>
+      <path class="tree__outline" d="M120 40 L78 102 L96 100 L58 160 L80 157 L38 222 L202 222 L160 157 L182 160 L144 100 L162 102 Z"/>
+      <path class="tree__trunk" d="M111 222 V242 H129 V222"/>
+      <path class="tree__garland" d="M86 96 Q120 114 154 94"/>
+      <path class="tree__garland" d="M70 150 Q122 174 170 148"/>
+      <path class="tree__garland" d="M52 208 Q124 234 190 206"/>
+      <path class="tree__ground" d="M60 252 H180"/>
+      <g class="tree__lights">
+        <circle cx="96" cy="102" r="2.6"/><circle cx="120" cy="105" r="2.6"/><circle cx="144" cy="99" r="2.6"/>
+        <circle cx="82" cy="157" r="2.6"/><circle cx="106" cy="164" r="2.6"/><circle cx="136" cy="164" r="2.6"/>
+        <circle cx="160" cy="155" r="2.6"/><circle cx="66" cy="214" r="2.6"/><circle cx="96" cy="221" r="2.6"/>
+        <circle cx="128" cy="222" r="2.6"/><circle cx="160" cy="218" r="2.6"/><circle cx="182" cy="210" r="2.6"/>
+      </g>
+    </svg>
+  </template>
+</body>
+</html>
